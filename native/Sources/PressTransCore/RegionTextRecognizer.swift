@@ -9,10 +9,19 @@ public struct RegionColorSampler: Sendable {
     private let pixels: [UInt8]
     public let overallTheme: RegionTranslationDocument.SurfaceTheme
     public let dominantBgHex: String
+    public let backgroundUniformity: Double
     private let dominantBgRGB: (r: Int, g: Int, b: Int)
 
+    public var pixelHeight: Int { height }
+    public var pixelWidth: Int { width }
+
+    public struct LineContrast: Sendable {
+        public let bgLuma: Double
+        public let contrast: Double
+    }
+
     public init?(image: CGImage) {
-        let maxDim = 2400
+        let maxDim = 1200
         let srcW = image.width
         let srcH = image.height
         guard srcW > 0, srcH > 0 else { return nil }
@@ -66,10 +75,24 @@ public struct RegionColorSampler: Sendable {
             let rgb = (acc.r / acc.n, acc.g / acc.n, acc.b / acc.n)
             self.dominantBgRGB = rgb
             self.dominantBgHex = Self.hex(rgb.0, rgb.1, rgb.2)
+            let dr = (domKey >> 8) & 0xF
+            let dg = (domKey >> 4) & 0xF
+            let db = domKey & 0xF
+            var nearCount = 0
+            for (k, c) in bgHist {
+                let kr = (k >> 8) & 0xF
+                let kg = (k >> 4) & 0xF
+                let kb = k & 0xF
+                if abs(kr - dr) <= 1 && abs(kg - dg) <= 1 && abs(kb - db) <= 1 {
+                    nearCount += c
+                }
+            }
+            self.backgroundUniformity = count > 0 ? Double(nearCount) / Double(count) : 0
         } else {
             let rgb = self.overallTheme == .dark ? (30, 31, 36) : (255, 255, 255)
             self.dominantBgRGB = rgb
             self.dominantBgHex = Self.hex(rgb.0, rgb.1, rgb.2)
+            self.backgroundUniformity = 0
         }
     }
 
@@ -81,6 +104,69 @@ public struct RegionColorSampler: Sendable {
     public func sampleColors(visionRect: CGRect) -> (bgHex: String, fgHex: String) {
         let px = pixelRect(forVisionRect: visionRect)
         return sampleColors(x0: px.x0, y0: px.y0, x1: px.x1, y1: px.y1)
+    }
+
+    /// Samples background and foreground ink along a bilinear grid inside a 4-corner Vision quad (0...1 bottom-left).
+    public func sampleOrientedColors(tl: CGPoint, tr: CGPoint, bl: CGPoint, br: CGPoint) -> (bgHex: String, fgHex: String) {
+        guard width > 0, height > 0 else { return ("#FFFFFF", "#18181B") }
+        var hist: [Int: Int] = [:]
+        var bgSamples: [(r: Int, g: Int, b: Int, key: Int)] = []
+        var gridRGB: [(r: Int, g: Int, b: Int)] = []
+        let cols = 20
+        let rows = 7
+        gridRGB.reserveCapacity(cols * rows)
+
+        for rIdx in 0..<rows {
+            let v = (Double(rIdx) + 0.5) / Double(rows)
+            for cIdx in 0..<cols {
+                let u = (Double(cIdx) + 0.5) / Double(cols)
+                let vx = (1 - v) * ((1 - u) * Double(tl.x) + u * Double(tr.x))
+                    + v * ((1 - u) * Double(bl.x) + u * Double(br.x))
+                let vy = (1 - v) * ((1 - u) * Double(tl.y) + u * Double(tr.y))
+                    + v * ((1 - u) * Double(bl.y) + u * Double(br.y))
+                let px = max(0, min(width - 1, Int((vx * Double(width)).rounded())))
+                let py = max(0, min(height - 1, Int(((1.0 - vy) * Double(height)).rounded())))
+                let i = (py * width + px) * 4
+                let r = Int(pixels[i]), g = Int(pixels[i + 1]), b = Int(pixels[i + 2])
+                let key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4)
+                hist[key, default: 0] += 1
+                bgSamples.append((r, g, b, key))
+                gridRGB.append((r, g, b))
+            }
+        }
+
+        let (bgR, bgG, bgB): (Int, Int, Int)
+        if let topKey = hist.max(by: { $0.value < $1.value })?.key {
+            let matching = bgSamples.filter { $0.key == topKey }
+            bgR = matching.map(\.r).reduce(0, +) / max(1, matching.count)
+            bgG = matching.map(\.g).reduce(0, +) / max(1, matching.count)
+            bgB = matching.map(\.b).reduce(0, +) / max(1, matching.count)
+        } else {
+            (bgR, bgG, bgB) = dominantBgRGB
+        }
+        let bgLum = 0.299 * Double(bgR) + 0.587 * Double(bgG) + 0.114 * Double(bgB)
+        var inkSamples: [(r: Int, g: Int, b: Int, dist: Int)] = []
+        for c in gridRGB {
+            let maxChan = max(abs(c.r - bgR), abs(c.g - bgG), abs(c.b - bgB))
+            if maxChan >= 36 {
+                inkSamples.append((c.r, c.g, c.b, abs(c.r - bgR) + abs(c.g - bgG) + abs(c.b - bgB)))
+            }
+        }
+        let fallback: (Int, Int, Int) = bgLum < 132 ? (244, 244, 245) : (24, 24, 27)
+        guard !inkSamples.isEmpty else {
+            return (Self.hex(bgR, bgG, bgB), Self.hex(fallback.0, fallback.1, fallback.2))
+        }
+        inkSamples.sort { $0.dist > $1.dist }
+        let takeCount = min(inkSamples.count, max(3, min(30, Int((Double(inkSamples.count) * 0.20).rounded(.up)))))
+        let top = inkSamples.prefix(takeCount)
+        let fgR = top.map(\.r).sorted()[takeCount / 2]
+        let fgG = top.map(\.g).sorted()[takeCount / 2]
+        let fgB = top.map(\.b).sorted()[takeCount / 2]
+        let fgLum = 0.299 * Double(fgR) + 0.587 * Double(fgG) + 0.114 * Double(fgB)
+        if abs(fgLum - bgLum) < 55 {
+            return (Self.hex(bgR, bgG, bgB), Self.hex(fallback.0, fallback.1, fallback.2))
+        }
+        return (Self.hex(bgR, bgG, bgB), Self.hex(fgR, fgG, fgB))
     }
 
     private func sampleColors(x0: Int, y0: Int, x1: Int, y1: Int) -> (bgHex: String, fgHex: String) {
@@ -135,14 +221,36 @@ public struct RegionColorSampler: Sendable {
     }
 
     /// Estimates true typographical point size from tight vertical glyph ink pixels inside `box`.
-    public func estimateFontPt(in box: NormalizedBox, text: String, canvasHeight: CGFloat, lines: Int = 1) -> Double? {
+    public func estimateFontPt(
+        in box: NormalizedBox,
+        text: String,
+        canvasHeight: CGFloat,
+        canvasWidth: CGFloat? = nil,
+        lines: Int = 1,
+        isVertical: Bool = false
+    ) -> Double? {
         let px = pixelRect(forNormalizedBox: box)
-        return estimateFontPt(x0: px.x0, y0: px.y0, x1: px.x1, y1: px.y1, text: text, canvasHeight: canvasHeight, lines: lines)
+        return estimateFontPt(
+            x0: px.x0, y0: px.y0, x1: px.x1, y1: px.y1,
+            text: text, canvasHeight: canvasHeight, canvasWidth: canvasWidth,
+            lines: lines, isVertical: isVertical
+        )
     }
 
-    public func estimateFontPt(visionRect: CGRect, text: String, canvasHeight: CGFloat, lines: Int = 1) -> Double? {
+    public func estimateFontPt(
+        visionRect: CGRect,
+        text: String,
+        canvasHeight: CGFloat,
+        canvasWidth: CGFloat? = nil,
+        lines: Int = 1,
+        isVertical: Bool = false
+    ) -> Double? {
         let px = pixelRect(forVisionRect: visionRect)
-        return estimateFontPt(x0: px.x0, y0: px.y0, x1: px.x1, y1: px.y1, text: text, canvasHeight: canvasHeight, lines: lines)
+        return estimateFontPt(
+            x0: px.x0, y0: px.y0, x1: px.x1, y1: px.y1,
+            text: text, canvasHeight: canvasHeight, canvasWidth: canvasWidth,
+            lines: lines, isVertical: isVertical
+        )
     }
 
     private func estimateFontPt(
@@ -152,10 +260,68 @@ public struct RegionColorSampler: Sendable {
         y1: Int,
         text: String,
         canvasHeight: CGFloat,
-        lines: Int
+        canvasWidth: CGFloat?,
+        lines: Int,
+        isVertical: Bool
     ) -> Double? {
-        guard canvasHeight > 0, height > 0 else { return nil }
+        guard canvasHeight > 0, height > 0, width > 0 else { return nil }
         let (bgR, bgG, bgB) = dominantBackground(x0: x0, y0: y0, x1: x1, y1: y1)
+
+        if isVertical {
+            let scanX0 = max(0, x0)
+            let scanX1 = min(width - 1, x1 - 1)
+            let scanY0 = max(0, y0)
+            let scanY1 = min(height, y1)
+            guard scanX1 >= scanX0, scanY1 > scanY0 else { return nil }
+            let stepY = max(1, (scanY1 - scanY0) / 300)
+            let samplesPerCol = max(1, (scanY1 - scanY0 + stepY - 1) / stepY)
+
+            var colMaxDelta: [Int] = []
+            for ix in scanX0...scanX1 {
+                var peak = 0
+                var iy = scanY0
+                while iy < scanY1 {
+                    let i = (iy * width + ix) * 4
+                    let delta = max(abs(Int(pixels[i]) - bgR), abs(Int(pixels[i + 1]) - bgG), abs(Int(pixels[i + 2]) - bgB))
+                    if delta > peak { peak = delta }
+                    iy += stepY
+                }
+                if peak >= 32 { colMaxDelta.append(peak) }
+            }
+            guard !colMaxDelta.isEmpty else { return nil }
+            let sortedPeaks = colMaxDelta.sorted()
+            let p95 = sortedPeaks[min(sortedPeaks.count - 1, Int(Double(sortedPeaks.count - 1) * 0.95))]
+            let inkThreshold = max(52, Int((Double(p95) * 0.42).rounded()))
+            let minInkRows = max(2, samplesPerCol / 80)
+
+            var activeCols: [Int] = []
+            for ix in scanX0...scanX1 {
+                var inkCount = 0
+                var iy = scanY0
+                while iy < scanY1 {
+                    let i = (iy * width + ix) * 4
+                    let delta = max(abs(Int(pixels[i]) - bgR), abs(Int(pixels[i + 1]) - bgG), abs(Int(pixels[i + 2]) - bgB))
+                    if delta >= inkThreshold { inkCount += 1 }
+                    iy += stepY
+                }
+                if inkCount >= minInkRows { activeCols.append(ix) }
+            }
+            guard !activeCols.isEmpty else { return nil }
+            var bands: [(start: Int, end: Int)] = []
+            var bStart = activeCols[0], bEnd = activeCols[0]
+            for col in activeCols.dropFirst() {
+                if col - bEnd <= 3 { bEnd = col } else { bands.append((bStart, bEnd)); bStart = col; bEnd = col }
+            }
+            bands.append((bStart, bEnd))
+            guard let mainBand = bands.max(by: { ($0.end - $0.start) < ($1.end - $1.start) }) else { return nil }
+            let inkPixels = Double(mainBand.end - mainBand.start + 1) / Double(max(1, lines))
+            let effectiveCanvasW = Double(canvasWidth ?? (canvasHeight * CGFloat(width) / CGFloat(height)))
+            let inkWidthPt = inkPixels * (effectiveCanvasW / Double(width))
+            let pt = inkWidthPt / Self.glyphHeightRatio(for: text)
+            guard pt >= 8.0, pt <= 48.0 else { return nil }
+            return pt
+        }
+
         let scanY0 = max(0, y0)
         let scanY1 = min(height - 1, y1)
         guard scanY1 >= scanY0 else { return nil }
@@ -222,6 +388,101 @@ public struct RegionColorSampler: Sendable {
         let pt = inkHeightPt / Self.glyphHeightRatio(for: text)
         guard pt >= 8.0, pt <= 48.0 else { return nil }
         return pt
+    }
+
+    /// Samples background luminance and foreground contrast across `visionRect` so words on a line share one scale.
+    public func sampleLineContrast(visionRect: CGRect) -> LineContrast? {
+        let px = pixelRect(forVisionRect: visionRect)
+        let x0 = px.x0, y0 = px.y0, x1 = px.x1 - 1, y1 = px.y1 - 1
+        guard x1 > x0 + 2, y1 > y0 + 2 else { return nil }
+        let stepX = max(1, (x1 - x0) / 64)
+        let stepY = max(1, (y1 - y0) / 16)
+        var lumas: [Double] = []
+        var iy = y0
+        while iy <= y1 {
+            var ix = x0
+            while ix <= x1 {
+                let i = (iy * width + ix) * 4
+                let lum = 0.299 * Double(pixels[i]) + 0.587 * Double(pixels[i + 1]) + 0.114 * Double(pixels[i + 2])
+                lumas.append(lum)
+                ix += stepX
+            }
+            iy += stepY
+        }
+        guard !lumas.isEmpty else { return nil }
+        lumas.sort()
+        let p05 = lumas[Int(Double(lumas.count - 1) * 0.05)]
+        let p50 = lumas[lumas.count / 2]
+        let p95 = lumas[Int(Double(lumas.count - 1) * 0.95)]
+        let bgLuma = (abs(p50 - p95) < abs(p50 - p05)) ? p95 : p05
+        let fgLuma = (abs(bgLuma - p05) > abs(bgLuma - p95)) ? p05 : p95
+        let contrast = abs(bgLuma - fgLuma)
+        guard contrast > 25 else { return nil }
+        return LineContrast(bgLuma: bgLuma, contrast: contrast)
+    }
+
+    /// Measures sub-pixel opacity-weighted stroke thickness (trimmed middle 60% of perpendicular ink runs).
+    public func measureStrokePx(
+        visionRect: CGRect,
+        lineContrast: LineContrast? = nil,
+        isVertical: Bool = false
+    ) -> Double? {
+        guard let lc = lineContrast ?? sampleLineContrast(visionRect: visionRect), lc.contrast > 25 else {
+            return nil
+        }
+        let px = pixelRect(forVisionRect: visionRect)
+        let x0 = px.x0, y0 = px.y0, x1 = px.x1 - 1, y1 = px.y1 - 1
+        guard x1 > x0 + 2, y1 > y0 + 2 else { return nil }
+
+        let thresh = lc.contrast * 0.42
+        var runs: [Double] = []
+        runs.reserveCapacity(64)
+
+        if isVertical {
+            for ix in x0...x1 {
+                var runAlpha = 0.0
+                var runLen = 0
+                for iy in y0...y1 {
+                    let i = (iy * width + ix) * 4
+                    let lum = 0.299 * Double(pixels[i]) + 0.587 * Double(pixels[i + 1]) + 0.114 * Double(pixels[i + 2])
+                    let diff = abs(lum - lc.bgLuma)
+                    if diff >= thresh {
+                        runAlpha += min(1.0, diff / lc.contrast)
+                        runLen += 1
+                    } else if runLen > 0 {
+                        runs.append(runAlpha)
+                        runAlpha = 0
+                        runLen = 0
+                    }
+                }
+                if runLen > 0 { runs.append(runAlpha) }
+            }
+        } else {
+            for iy in y0...y1 {
+                var runAlpha = 0.0
+                var runLen = 0
+                for ix in x0...x1 {
+                    let i = (iy * width + ix) * 4
+                    let lum = 0.299 * Double(pixels[i]) + 0.587 * Double(pixels[i + 1]) + 0.114 * Double(pixels[i + 2])
+                    let diff = abs(lum - lc.bgLuma)
+                    if diff >= thresh {
+                        runAlpha += min(1.0, diff / lc.contrast)
+                        runLen += 1
+                    } else if runLen > 0 {
+                        runs.append(runAlpha)
+                        runAlpha = 0
+                        runLen = 0
+                    }
+                }
+                if runLen > 0 { runs.append(runAlpha) }
+            }
+        }
+
+        guard runs.count >= 4 else { return nil }
+        runs.sort()
+        let lo = Int(Double(runs.count) * 0.20)
+        let hi = max(lo + 1, Int(Double(runs.count) * 0.80))
+        return runs[lo..<hi].reduce(0, +) / Double(hi - lo)
     }
 
     /// Detects a horizontal divider or booktabs rule strictly between two vertically adjacent boxes.
@@ -308,6 +569,50 @@ public struct RegionColorSampler: Sendable {
         }
         if px.x0 - marginPx > 4, scanSpan(startX: 4, endX: px.x0 - marginPx) {
             return true
+        }
+        return false
+    }
+
+    /// Detects a localized graphic icon immediately to the left of a UI row (3..32pt left of `visionRect`).
+    public func hasLeftGraphicIcon(for visionRect: CGRect, canvasSize: CGSize) -> Bool {
+        guard canvasSize.width > 0, width > 0, height > 0 else { return false }
+        let px = pixelRect(forVisionRect: visionRect)
+        let boxH = px.y1 - px.y0
+        guard boxH >= 5 else { return false }
+
+        let pxPerPt = Double(width) / Double(canvasSize.width)
+        let minOffset = max(2, Int((3.0 * pxPerPt).rounded()))
+        let maxOffset = max(minOffset + 6, Int((32.0 * pxPerPt).rounded()))
+        let scanX0 = max(2, px.x0 - maxOffset)
+        let scanX1 = max(scanX0, px.x0 - minOffset)
+        guard scanX1 - scanX0 >= 4 else { return false }
+
+        let (bgR, bgG, bgB) = dominantBackground(x0: px.x0, y0: px.y0, x1: px.x1, y1: px.y1)
+        let minSpanRows = max(3, Int((Double(boxH) * 0.35).rounded()))
+        var hitCols = 0
+        let stepX = max(1, Int((1.5 * pxPerPt).rounded()))
+        var ix = scanX0
+        while ix <= scanX1 {
+            var hitRows = 0
+            for iy in px.y0..<px.y1 {
+                let i = (iy * width + ix) * 4
+                let delta = max(abs(Int(pixels[i]) - bgR), abs(Int(pixels[i + 1]) - bgG), abs(Int(pixels[i + 2]) - bgB))
+                if delta >= 42 { hitRows += 1 }
+            }
+            if hitRows >= minSpanRows {
+                let probeOffset = max(4, boxH)
+                let aboveY = max(0, px.y0 - probeOffset)
+                let belowY = min(height - 1, px.y1 + probeOffset)
+                let aboveI = (aboveY * width + ix) * 4
+                let belowI = (belowY * width + ix) * 4
+                let aboveDelta = max(abs(Int(pixels[aboveI]) - bgR), abs(Int(pixels[aboveI + 1]) - bgG), abs(Int(pixels[aboveI + 2]) - bgB))
+                let belowDelta = max(abs(Int(pixels[belowI]) - bgR), abs(Int(pixels[belowI + 1]) - bgG), abs(Int(pixels[belowI + 2]) - bgB))
+                if !(aboveDelta >= 48 && belowDelta >= 48) {
+                    hitCols += 1
+                    if hitCols >= 2 { return true }
+                }
+            }
+            ix += stepX
         }
         return false
     }
@@ -533,30 +838,448 @@ public enum RegionTextRecognizer {
         let sampler = RegionColorSampler(image: normalizedImage)
         let theme = sampler?.overallTheme ?? .light
 
-        var rawLines: [RegionBlockMerger.RawLine] = []
-        rawLines.reserveCapacity(observations.count)
+        struct MeasuredLine {
+            let box: NormalizedBox
+            let text: String
+            let bgHex: String?
+            let fgHex: String?
+            let fontPt: Double?
+            let visionRect: CGRect
+            let hasVisualCompanion: Bool
+            let hasLeftIcon: Bool
+            let isCodeIdentifier: Bool
+            let clearance: NormalizedBox?
+            let isVertical: Bool
+            let angleDeg: Double
+            let orientedWidthPt: Double?
+            let orientedHeightPt: Double?
+            let lineStrokePx: Double?
+            let words: [(text: String, strokePx: Double?)]
+        }
+
+        struct PreparedObs {
+            let candidate: VNRecognizedText
+            let rawStr: String
+            let trimmed: String
+            let vRect: CGRect
+            let box: NormalizedBox
+            let tl: CGPoint
+            let tr: CGPoint
+            let bl: CGPoint
+            let br: CGPoint
+            let angleDeg: Double
+            let trueWidthPt: Double
+            let trueHeightPt: Double
+            let isVertical: Bool
+        }
+
+        var prepared: [PreparedObs] = []
+        prepared.reserveCapacity(observations.count)
+        let cw = max(1.0, Double(canvasSize.width))
+        let ch = max(1.0, Double(canvasSize.height))
+
         for observation in observations {
             try Task.checkCancellation()
             guard let candidate = observation.topCandidates(1).first,
                   candidate.confidence >= 0.30 else { continue }
-            let trimmed = candidate.string.trimmingCharacters(in: .whitespacesAndNewlines)
+            let rawStr = candidate.string
+            let trimmed = rawStr.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { continue }
             let vRect = observation.boundingBox
             let box = NormalizedBox.fromVision(vRect)
-            let colors = sampler?.sampleColors(visionRect: vRect)
-            let fontPt = sampler?.estimateFontPt(visionRect: vRect, text: trimmed, canvasHeight: canvasSize.height)
-            let visualCompanion = sampler?.hasVisualRowCompanion(for: vRect, canvasSize: canvasSize) ?? false
-            let clearance = sampler?.obstacleFreeClearance(for: vRect, canvasSize: canvasSize)
-            rawLines.append(RegionBlockMerger.RawLine(
+
+            let tl = observation.topLeft
+            let tr = observation.topRight
+            let bl = observation.bottomLeft
+            let br = observation.bottomRight
+
+            // Convert 4 corners to top-left canvas point space so aspect ratio never skews angle/size.
+            let tlPt = CGPoint(x: Double(tl.x) * cw, y: (1.0 - Double(tl.y)) * ch)
+            let trPt = CGPoint(x: Double(tr.x) * cw, y: (1.0 - Double(tr.y)) * ch)
+            let blPt = CGPoint(x: Double(bl.x) * cw, y: (1.0 - Double(bl.y)) * ch)
+
+            let dx = Double(trPt.x - tlPt.x)
+            let dy = Double(trPt.y - tlPt.y)
+            let rawAngleDeg = atan2(dy, dx) * 180.0 / .pi
+            let trueW = hypot(dx, dy)
+            let trueH = hypot(Double(blPt.x - tlPt.x), Double(blPt.y - tlPt.y))
+
+            let isVerticalAspect = Double(box.h) > Double(box.w) * 2.2 && trimmed.count >= 4 && !RegionBlockMerger.isNumericOrSymbolic(trimmed)
+            let isVertical = isVerticalAspect || (abs(rawAngleDeg) >= 75 && trimmed.count >= 3 && !RegionBlockMerger.isNumericOrSymbolic(trimmed))
+            let angleDeg: Double = {
+                if isVertical { return abs(rawAngleDeg) >= 75 ? rawAngleDeg : -90.0 }
+                if abs(rawAngleDeg) >= 10.0 && trueW >= 28.0 && !RegionBlockMerger.isFormulaOrFractionLine(trimmed) {
+                    return rawAngleDeg
+                }
+                return 0.0
+            }()
+
+            prepared.append(PreparedObs(
+                candidate: candidate,
+                rawStr: rawStr,
+                trimmed: trimmed,
+                vRect: vRect,
                 box: box,
-                text: trimmed,
+                tl: tl,
+                tr: tr,
+                bl: bl,
+                br: br,
+                angleDeg: angleDeg,
+                trueWidthPt: max(4.0, trueW),
+                trueHeightPt: max(4.0, trueH),
+                isVertical: isVertical
+            ))
+        }
+
+        final class SlotBox: @unchecked Sendable {
+            var lines: [MeasuredLine] = []
+        }
+        let slots = (0..<prepared.count).map { _ in SlotBox() }
+
+        DispatchQueue.concurrentPerform(iterations: prepared.count) { idx in
+            let item = prepared[idx]
+            let isOriented = abs(item.angleDeg) > 4.0
+
+            if isOriented {
+                let colors = sampler?.sampleOrientedColors(tl: item.tl, tr: item.tr, bl: item.bl, br: item.br)
+                let fontPt: Double?
+                if item.isVertical {
+                    fontPt = sampler?.estimateFontPt(
+                        visionRect: item.vRect,
+                        text: item.trimmed,
+                        canvasHeight: canvasSize.height,
+                        canvasWidth: canvasSize.width,
+                        isVertical: true
+                    ) ?? min(48.0, max(8.0, item.trueHeightPt * 0.72))
+                } else {
+                    fontPt = min(48.0, max(8.0, item.trueHeightPt * 0.72))
+                }
+                slots[idx].lines = [MeasuredLine(
+                    box: item.box,
+                    text: item.trimmed,
+                    bgHex: colors?.bgHex,
+                    fgHex: colors?.fgHex,
+                    fontPt: fontPt,
+                    visionRect: item.vRect,
+                    hasVisualCompanion: false,
+                    hasLeftIcon: false,
+                    isCodeIdentifier: false,
+                    clearance: nil,
+                    isVertical: item.isVertical,
+                    angleDeg: item.angleDeg,
+                    orientedWidthPt: item.trueWidthPt,
+                    orientedHeightPt: item.trueHeightPt,
+                    lineStrokePx: nil,
+                    words: []
+                )]
+                return
+            }
+
+            let colors = sampler?.sampleColors(visionRect: item.vRect)
+            let fontPt = sampler?.estimateFontPt(
+                visionRect: item.vRect,
+                text: item.trimmed,
+                canvasHeight: canvasSize.height,
+                canvasWidth: canvasSize.width,
+                isVertical: false
+            )
+            let visualCompanion = sampler?.hasVisualRowCompanion(for: item.vRect, canvasSize: canvasSize) ?? false
+            let leftIcon = sampler?.hasLeftGraphicIcon(for: item.vRect, canvasSize: canvasSize) ?? false
+            let clearance = sampler?.obstacleFreeClearance(for: item.vRect, canvasSize: canvasSize)
+            let lineContrast = sampler?.sampleLineContrast(visionRect: item.vRect)
+            let lineStrokePx = sampler?.measureStrokePx(visionRect: item.vRect, lineContrast: lineContrast, isVertical: false)
+
+            // Collect word ranges in rawStr
+            var wordRanges: [(range: Range<String.Index>, text: String)] = []
+            var wIdx = item.rawStr.startIndex
+            while wIdx < item.rawStr.endIndex {
+                while wIdx < item.rawStr.endIndex && item.rawStr[wIdx].isWhitespace {
+                    wIdx = item.rawStr.index(after: wIdx)
+                }
+                if wIdx == item.rawStr.endIndex { break }
+                let start = wIdx
+                while wIdx < item.rawStr.endIndex && !item.rawStr[wIdx].isWhitespace {
+                    wIdx = item.rawStr.index(after: wIdx)
+                }
+                wordRanges.append((start..<wIdx, String(item.rawStr[start..<wIdx])))
+            }
+
+            // 2-tone UI row split (e.g. dark command slug + muted gray description on one line)
+            if let sampler,
+               !RegionBlockMerger.isNumericOrSymbolic(item.trimmed),
+               wordRanges.count >= 3 {
+                var slugIdx = 0
+                if ["•", ">", "◦", "▪", "‣", "®"].contains(wordRanges[0].text),
+                   wordRanges.count >= 4 {
+                    slugIdx = 1
+                }
+                let slug = wordRanges[slugIdx].text
+                let slugLast = slug.last
+                let endsPunct = slugLast.map { [".", ",", ";", "?", "!", ":"].contains($0) } ?? false
+                if slug.count <= 32, !endsPunct,
+                   let w0Rect = try? item.candidate.boundingBox(for: wordRanges[slugIdx].range)?.boundingBox,
+                   let restRect = try? item.candidate.boundingBox(for: wordRanges[slugIdx + 1].range.lowerBound..<wordRanges.last!.range.upperBound)?.boundingBox {
+                    let c0 = sampler.sampleColors(visionRect: w0Rect)
+                    let cRest = sampler.sampleColors(visionRect: restRect)
+                    if let bgRGB = RegionBlockMerger.parseHexRGB(c0.bgHex),
+                       let rgb0 = RegionBlockMerger.parseHexRGB(c0.fgHex),
+                       let rgbRest = RegionBlockMerger.parseHexRGB(cRest.fgHex) {
+                        let bgLum = 0.299 * Double(bgRGB.r) + 0.587 * Double(bgRGB.g) + 0.114 * Double(bgRGB.b)
+                        let lum0 = 0.299 * Double(rgb0.r) + 0.587 * Double(rgb0.g) + 0.114 * Double(rgb0.b)
+                        let lumRest = 0.299 * Double(rgbRest.r) + 0.587 * Double(rgbRest.g) + 0.114 * Double(rgbRest.b)
+                        let twoTone = (bgLum > 128 && lumRest - lum0 >= 42) || (bgLum <= 128 && lum0 - lumRest >= 42)
+                        if twoTone {
+                            let restText = String(item.rawStr[wordRanges[slugIdx + 1].range.lowerBound..<wordRanges.last!.range.upperBound])
+                                .trimmingCharacters(in: .whitespacesAndNewlines)
+                            let slugPt = sampler.estimateFontPt(visionRect: w0Rect, text: slug, canvasHeight: canvasSize.height, canvasWidth: canvasSize.width) ?? fontPt
+                            let restPt = sampler.estimateFontPt(visionRect: restRect, text: restText, canvasHeight: canvasSize.height, canvasWidth: canvasSize.width) ?? fontPt
+                            let slugLine = MeasuredLine(
+                                box: NormalizedBox.fromVision(w0Rect),
+                                text: slug,
+                                bgHex: c0.bgHex,
+                                fgHex: c0.fgHex,
+                                fontPt: slugPt,
+                                visionRect: w0Rect,
+                                hasVisualCompanion: true,
+                                hasLeftIcon: leftIcon || slugIdx == 1,
+                                isCodeIdentifier: RegionBlockMerger.isCodeIdentifier(slug),
+                                clearance: sampler.obstacleFreeClearance(for: w0Rect, canvasSize: canvasSize),
+                                isVertical: false,
+                                angleDeg: 0,
+                                orientedWidthPt: nil,
+                                orientedHeightPt: nil,
+                                lineStrokePx: lineStrokePx,
+                                words: [(slug, lineStrokePx)]
+                            )
+                            let restLine = MeasuredLine(
+                                box: NormalizedBox.fromVision(restRect),
+                                text: restText,
+                                bgHex: cRest.bgHex,
+                                fgHex: cRest.fgHex,
+                                fontPt: restPt,
+                                visionRect: restRect,
+                                hasVisualCompanion: true,
+                                hasLeftIcon: false,
+                                isCodeIdentifier: false,
+                                clearance: sampler.obstacleFreeClearance(for: restRect, canvasSize: canvasSize),
+                                isVertical: false,
+                                angleDeg: 0,
+                                orientedWidthPt: nil,
+                                orientedHeightPt: nil,
+                                lineStrokePx: lineStrokePx,
+                                words: []
+                            )
+                            slots[idx].lines = [slugLine, restLine]
+                            return
+                        }
+                    }
+                }
+            }
+
+            // Selective per-word stroke scan: only on prose/heading lines (>= 2 words and >= 8 chars)
+            var words: [(text: String, strokePx: Double?)] = []
+            if wordRanges.count >= 2 && item.trimmed.count >= 8 && !RegionBlockMerger.isNumericOrSymbolic(item.trimmed) {
+                words.reserveCapacity(wordRanges.count)
+                for wr in wordRanges {
+                    let wordStroke: Double?
+                    if let wRect = try? item.candidate.boundingBox(for: wr.range)?.boundingBox {
+                        wordStroke = sampler?.measureStrokePx(visionRect: wRect, lineContrast: lineContrast) ?? lineStrokePx
+                    } else {
+                        wordStroke = lineStrokePx
+                    }
+                    words.append((wr.text, wordStroke))
+                }
+            } else {
+                words = wordRanges.map { ($0.text, lineStrokePx) }
+            }
+
+            slots[idx].lines = [MeasuredLine(
+                box: item.box,
+                text: item.trimmed,
                 bgHex: colors?.bgHex,
                 fgHex: colors?.fgHex,
                 fontPt: fontPt,
-                visionRect: vRect,
+                visionRect: item.vRect,
                 hasVisualCompanion: visualCompanion,
-                clearance: clearance
+                hasLeftIcon: leftIcon,
+                isCodeIdentifier: RegionBlockMerger.isCodeIdentifier(item.trimmed),
+                clearance: clearance,
+                isVertical: false,
+                angleDeg: 0,
+                orientedWidthPt: nil,
+                orientedHeightPt: nil,
+                lineStrokePx: lineStrokePx,
+                words: words
+            )]
+        }
+
+        let measuredLines = slots.flatMap(\.lines)
+
+        let pxToPt = (sampler != nil && sampler!.pixelHeight > 0)
+            ? Double(canvasSize.height) / Double(sampler!.pixelHeight)
+            : 1.0
+
+        func lineStrokeNorm(_ m: MeasuredLine) -> Double? {
+            guard !m.isVertical,
+                  !RegionBlockMerger.isNumericOrSymbolic(m.text),
+                  let ls = m.lineStrokePx,
+                  let fp = m.fontPt, fp >= 6.0 else { return nil }
+            return (ls * pxToPt) / fp
+        }
+
+        var weightedNorms: [Double] = []
+        for m in measuredLines {
+            if let sn = lineStrokeNorm(m) {
+                let rep = max(1, min(6, m.words.count / 2))
+                for _ in 0..<rep { weightedNorms.append(sn) }
+            }
+        }
+        weightedNorms.sort()
+        let baselineStrokeNorm = weightedNorms.isEmpty
+            ? 0.0
+            : weightedNorms[Int(Double(weightedNorms.count - 1) * 0.40)]
+
+        func hasAlnum(_ s: String) -> Bool {
+            s.unicodeScalars.contains { CharacterSet.alphanumerics.contains($0) }
+        }
+        func letterCount(_ s: String) -> Int {
+            s.unicodeScalars.filter { CharacterSet.letters.contains($0) }.count
+        }
+
+        var rawLines: [RegionBlockMerger.RawLine] = []
+        rawLines.reserveCapacity(measuredLines.count)
+
+        for m in measuredLines {
+            let strokeNorm = lineStrokeNorm(m)
+            var isBoldLine = false
+            var hasBoldLeadIn = false
+            var styledText: String? = nil
+
+            if !m.isVertical && !RegionBlockMerger.isNumericOrSymbolic(m.text) && !m.words.isEmpty {
+                var sameSizeStrokes: [Double] = []
+                for other in measuredLines where !other.isVertical && !RegionBlockMerger.isNumericOrSymbolic(other.text) {
+                    let sizeMatch: Bool
+                    if let p1 = m.fontPt, let p2 = other.fontPt {
+                        sizeMatch = max(p1, p2) <= min(p1, p2) * 1.22
+                    } else {
+                        sizeMatch = max(m.box.h, other.box.h) <= Int(Double(min(m.box.h, other.box.h)) * 1.22) + 1
+                    }
+                    guard sizeMatch else { continue }
+                    for w in other.words where letterCount(w.text) >= 3 {
+                        if let ws = w.strokePx { sameSizeStrokes.append(ws) }
+                    }
+                }
+                sameSizeStrokes.sort()
+                let hasSameSizeContext = sameSizeStrokes.count >= 8
+                let sameSizeBasePx = sameSizeStrokes.isEmpty
+                    ? 0.0
+                    : sameSizeStrokes[Int(Double(sameSizeStrokes.count - 1) * 0.40)]
+
+                var flags = m.words.map { w -> Bool in
+                    guard hasAlnum(w.text), let ws = w.strokePx else { return false }
+                    if hasSameSizeContext && sameSizeBasePx > 0 {
+                        return ws >= sameSizeBasePx * 1.24
+                    } else if baselineStrokeNorm > 0, let fp = m.fontPt, fp >= 6.0 {
+                        return ((ws * pxToPt) / fp) >= baselineStrokeNorm * 1.22
+                    }
+                    return false
+                }
+
+                // Single-word short bridge fill (e.g. "as" in "compressor as a preference-conditioned")
+                if flags.count >= 3 {
+                    for k in 1..<(flags.count - 1) {
+                        if !flags[k] && flags[k - 1] && flags[k + 1] && m.words[k].text.count <= 3 {
+                            flags[k] = true
+                        }
+                    }
+                }
+
+                // Clear isolated 1-2 letter noise unless it is a leading label ending with '.' or ':'
+                for k in flags.indices where flags[k] {
+                    let prevBold = k > 0 ? flags[k - 1] : false
+                    let nextBold = k + 1 < flags.count ? flags[k + 1] : false
+                    if !prevBold && !nextBold && letterCount(m.words[k].text) < 3 {
+                        let isLeadLabel = k == 0 && (m.words[k].text.hasSuffix(".") || m.words[k].text.hasSuffix(":"))
+                        if !isLeadLabel { flags[k] = false }
+                    }
+                }
+
+                let alnumIndices = m.words.indices.filter { hasAlnum(m.words[$0].text) }
+                let boldCount = alnumIndices.filter { flags[$0] }.count
+                let boldRatio = Double(boldCount) / Double(max(1, alnumIndices.count))
+
+                if measuredLines.count >= 2 {
+                    isBoldLine = (boldRatio >= 0.78 && !alnumIndices.isEmpty)
+                        || (strokeNorm != nil && baselineStrokeNorm > 0 && strokeNorm! >= baselineStrokeNorm * 1.30 && boldRatio >= 0.50)
+                } else if let sn = strokeNorm {
+                    isBoldLine = sn >= 0.165
+                }
+
+                hasBoldLeadIn = !isBoldLine && (flags.first == true)
+
+                if !isBoldLine && boldCount > 0 {
+                    var built = ""
+                    var inBold = false
+                    for (k, w) in m.words.enumerated() {
+                        if k > 0 { built += " " }
+                        if flags[k] && !inBold {
+                            built += "**"
+                            inBold = true
+                        } else if !flags[k] && inBold {
+                            built += "**"
+                            inBold = false
+                        }
+                        built += w.text
+                    }
+                    if inBold { built += "**" }
+                    styledText = built
+                }
+            }
+
+            let relativeStroke = (baselineStrokeNorm > 0 && strokeNorm != nil)
+                ? (strokeNorm! / baselineStrokeNorm)
+                : nil
+
+            rawLines.append(RegionBlockMerger.RawLine(
+                box: m.box,
+                text: m.text,
+                bgHex: m.bgHex,
+                fgHex: m.fgHex,
+                fontPt: m.fontPt,
+                visionRect: m.visionRect,
+                hasVisualCompanion: m.hasVisualCompanion,
+                clearance: m.clearance,
+                isBoldLine: isBoldLine,
+                hasBoldLeadIn: hasBoldLeadIn,
+                relativeStroke: relativeStroke,
+                styledText: styledText,
+                isVertical: m.isVertical,
+                angleDeg: m.angleDeg,
+                orientedWidthPt: m.orientedWidthPt,
+                orientedHeightPt: m.orientedHeightPt,
+                hasLeftIcon: m.hasLeftIcon,
+                isCodeIdentifier: m.isCodeIdentifier
             ))
+        }
+
+        // UI Command Column Heuristic: when >= 3 left-icon single-word slugs align in one column
+        // and >= half are snake_case/kebab-case identifiers, keep all single-word slugs in that column intact.
+        let iconSlugIndices = rawLines.indices.filter {
+            rawLines[$0].hasLeftIcon && !rawLines[$0].text.contains(where: \.isWhitespace)
+        }
+        if iconSlugIndices.count >= 3 {
+            let anchorX = iconSlugIndices.map { rawLines[$0].box.x }.sorted()[iconSlugIndices.count / 2]
+            let colIndices = iconSlugIndices.filter { abs(rawLines[$0].box.x - anchorX) <= 18 }
+            let codeHits = colIndices.filter { rawLines[$0].isCodeIdentifier }.count
+            if colIndices.count >= 3 && codeHits * 2 >= colIndices.count {
+                for idx in rawLines.indices {
+                    if abs(rawLines[idx].box.x - anchorX) <= 18
+                        && !rawLines[idx].text.contains(where: \.isWhitespace)
+                        && rawLines[idx].text.unicodeScalars.allSatisfy(\.isASCII) {
+                        rawLines[idx].isCodeIdentifier = true
+                    }
+                }
+            }
         }
 
         let blocks = RegionBlockMerger.merge(
@@ -571,6 +1294,8 @@ public enum RegionTextRecognizer {
             mode: .localOCRPreview,
             canvas: RegionTranslationDocument.CanvasSize(canvasSize),
             theme: theme,
+            canvasBgHex: sampler?.dominantBgHex,
+            bgUniformity: sampler?.backgroundUniformity,
             blocks: blocks
         )
     }

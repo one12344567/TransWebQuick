@@ -319,41 +319,72 @@ private struct RegionCanvasView: View {
     private var translatedBlocksLayer: some View {
         let blocks = store.solvedBlocks
         let inPlaceActive = store.surfaceMode == .inPlace && store.capturedImage != nil
-        let visibleBlocks = inPlaceActive
-            ? blocks.filter { !isBlockPending($0.block.id) && !isUnchanged($0.block) }
-            : blocks
+        let cleanDocActive = inPlaceActive && store.phase == .ready
+            && RegionLayoutSolver.isCleanDocumentPage(store.document, canvasSize: canvasSize)
+            && !blocks.isEmpty
+        let visibleBlocks = cleanDocActive
+            ? blocks
+            : (inPlaceActive ? blocks.filter { !isBlockPending($0.block.id) && !isUnchanged($0.block) } : blocks)
         return ZStack(alignment: .topLeading) {
-            if inPlaceActive {
+            if cleanDocActive {
+                Rectangle()
+                    .fill(RegionDesignTokens.documentBackdropColor(document: store.document))
+                    .frame(width: canvasSize.width, height: canvasSize.height)
+            } else if inPlaceActive {
                 ForEach(visibleBlocks) { solved in
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                        .fill(RegionDesignTokens.patchColor(for: solved.block, theme: store.document.theme))
-                        .frame(width: solved.eraseFrame.width, height: solved.eraseFrame.height)
-                        .offset(x: solved.eraseFrame.minX, y: solved.eraseFrame.minY)
+                    if abs(solved.angleDeg) > 4 {
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(RegionDesignTokens.patchColor(for: solved.block, theme: store.document.theme))
+                            .frame(width: solved.eraseFrame.width, height: solved.eraseFrame.height)
+                            .rotationEffect(.degrees(solved.angleDeg))
+                            .position(x: solved.eraseFrame.midX, y: solved.eraseFrame.midY)
+                    } else {
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(RegionDesignTokens.patchColor(for: solved.block, theme: store.document.theme))
+                            .frame(width: solved.eraseFrame.width, height: solved.eraseFrame.height)
+                            .offset(x: solved.eraseFrame.minX, y: solved.eraseFrame.minY)
+                    }
                 }
             }
             ForEach(visibleBlocks) { solved in
-                RegionBlockView(
-                    store: store,
-                    solved: solved,
-                    isPendingTranslation: isBlockPending(solved.block.id)
-                )
-                .frame(
-                    width: solved.frame.width,
-                    height: solved.frame.height,
-                    alignment: blockAlignment(for: solved)
-                )
-                .offset(x: solved.frame.minX, y: solved.frame.minY)
+                if abs(solved.angleDeg) > 4 {
+                    RegionBlockView(
+                        store: store,
+                        solved: solved,
+                        isPendingTranslation: isBlockPending(solved.block.id)
+                    )
+                    .frame(
+                        width: solved.frame.width,
+                        height: solved.frame.height,
+                        alignment: .center
+                    )
+                    .rotationEffect(.degrees(solved.angleDeg))
+                    .position(x: solved.frame.midX, y: solved.frame.midY)
+                } else {
+                    RegionBlockView(
+                        store: store,
+                        solved: solved,
+                        isPendingTranslation: isBlockPending(solved.block.id)
+                    )
+                    .frame(
+                        width: solved.frame.width,
+                        height: solved.frame.height,
+                        alignment: blockAlignment(for: solved)
+                    )
+                    .offset(x: solved.frame.minX, y: solved.frame.minY)
+                }
             }
         }
         .frame(width: canvasSize.width, height: canvasSize.height, alignment: .topLeading)
     }
 
     private func isUnchanged(_ block: LayoutTextBlock) -> Bool {
-        if RegionBlockMerger.isNumericOrSymbolic(block.source) {
+        if block.isCodeIdentifier || RegionBlockMerger.isPureMathOrNumeric(block.source) {
             return true
         }
         func norm(_ s: String) -> String {
-            s.trimmingCharacters(in: .whitespacesAndNewlines)
+            LayoutTextBlock.plainCopyText(s)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
                 .replacingOccurrences(of: "–", with: "-")
                 .replacingOccurrences(of: "—", with: "-")
                 .split(whereSeparator: \.isWhitespace)
@@ -517,15 +548,34 @@ private struct RegionBlockView: View {
                     .fill(Color.accentColor.opacity(0.10))
             }
 
-            Text(block.translation)
-                .font(RegionDesignTokens.blockFont(size: solved.fontSize, weight: block.weight))
-                .tracking(solved.tracking)
-                .foregroundStyle(isPendingTranslation ? inkColor.opacity(0.45) : inkColor)
-                .multilineTextAlignment(textAlignment(for: block.align))
-                .lineSpacing(solved.lineSpacing)
-                .minimumScaleFactor(block.lines > 1 ? 0.72 : 0.85)
+            if abs(solved.angleDeg) > 4 {
+                RegionRichTextView(
+                    rawText: block.translation,
+                    fontSize: solved.fontSize,
+                    baseWeight: block.weight,
+                    inkColor: isPendingTranslation ? inkColor.opacity(0.45) : inkColor,
+                    lineSpacing: 0,
+                    tracking: 0,
+                    alignment: .center,
+                    lineLimit: 1,
+                    minScaleFactor: 0.72
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+            } else {
+                RegionRichTextView(
+                    rawText: block.translation,
+                    fontSize: solved.fontSize,
+                    baseWeight: block.weight,
+                    inkColor: isPendingTranslation ? inkColor.opacity(0.45) : inkColor,
+                    lineSpacing: solved.lineSpacing,
+                    tracking: solved.tracking,
+                    alignment: textAlignment(for: block.align),
+                    lineLimit: nil,
+                    minScaleFactor: block.lines > 1 ? 0.72 : 0.85
+                )
                 .padding(.horizontal, isPill ? 6 : 1)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: align)
+            }
 
             if isCopied {
                 Text(L("已复制"))

@@ -43,6 +43,23 @@ private actor PartialTracker<Value: Equatable & Sendable> {
     }
 }
 
+private actor PartialMergeActor {
+    private var merged: [String: String] = [:]
+
+    func merge(_ updates: [String: String]) -> [String: String]? {
+        var changed = false
+        for (k, v) in updates where !v.isEmpty {
+            if merged[k] != v {
+                merged[k] = v
+                changed = true
+            }
+        }
+        return changed ? merged : nil
+    }
+
+    func snapshot() -> [String: String] { merged }
+}
+
 /// Streams region block translations via Text LLM (zero image tokens) or Multimodal VLM.
 struct RegionTranslator {
     static func translateBlocks(
@@ -51,27 +68,226 @@ struct RegionTranslator {
         onPartial: @escaping @Sendable ([String: String]) async -> Void,
         onRecord: @escaping @Sendable (UsageRecord) async -> Void
     ) async throws -> [String: String] {
+        let effectiveTarget = RegionTranslationCache.resolveEffectiveTargetLanguage(blocks: blocks, policy: policy)
+        var cachedMap: [String: String] = [:]
+        var uncached: [LayoutTextBlock] = []
+        uncached.reserveCapacity(blocks.count)
+
+        for block in blocks {
+            let key = RegionTranslationCache.CacheKey(
+                source: block.styledSource ?? block.source,
+                effectiveTargetLanguage: effectiveTarget,
+                concise: block.concise
+            )
+            if let hit = await RegionTranslationCache.shared.get(key) {
+                cachedMap[block.id] = hit
+            } else {
+                uncached.append(block)
+            }
+        }
+
+        if !cachedMap.isEmpty {
+            await onPartial(cachedMap)
+        }
+        if uncached.isEmpty {
+            return cachedMap
+        }
+
         let model = ServicePreferences.model
+        let systemPrompt = RegionTranslationCodec.compactTextSystemPrompt(policy: policy, effectiveTarget: effectiveTarget)
+        let merger = PartialMergeActor()
+        if !cachedMap.isEmpty {
+            _ = await merger.merge(cachedMap)
+        }
+
+        let chunks: [[LayoutTextBlock]]
+        if uncached.count > 20 {
+            let mid = (uncached.count + 1) / 2
+            chunks = [Array(uncached[..<mid]), Array(uncached[mid...])]
+        } else {
+            chunks = [uncached]
+        }
+
+        if chunks.count == 1 {
+            let chunkMap = try await streamCompactChunk(
+                chunks[0],
+                model: model,
+                systemPrompt: systemPrompt,
+                onPartial: { partial in
+                    if let snap = await merger.merge(partial) {
+                        await onPartial(snap)
+                    }
+                },
+                onRecord: onRecord
+            )
+            _ = await merger.merge(chunkMap)
+        } else {
+            try await withThrowingTaskGroup(of: [String: String].self) { group in
+                for chunk in chunks {
+                    group.addTask {
+                        try await streamCompactChunk(
+                            chunk,
+                            model: model,
+                            systemPrompt: systemPrompt,
+                            onPartial: { partial in
+                                if let snap = await merger.merge(partial) {
+                                    await onPartial(snap)
+                                }
+                            },
+                            onRecord: onRecord
+                        )
+                    }
+                }
+                for try await chunkMap in group {
+                    _ = await merger.merge(chunkMap)
+                }
+            }
+        }
+
+        let finalMap = await merger.snapshot()
+        guard !finalMap.isEmpty else { throw RegionTranslationError.emptyResult }
+
+        for block in uncached {
+            if let translated = finalMap[block.id], !translated.isEmpty {
+                let key = RegionTranslationCache.CacheKey(
+                    source: block.styledSource ?? block.source,
+                    effectiveTargetLanguage: effectiveTarget,
+                    concise: block.concise
+                )
+                await RegionTranslationCache.shared.set(translated, for: key)
+            }
+        }
+        return finalMap
+    }
+
+    private static func streamCompactChunk(
+        _ chunk: [LayoutTextBlock],
+        model: String,
+        systemPrompt: String,
+        onPartial: @escaping @Sendable ([String: String]) async -> Void,
+        onRecord: @escaping @Sendable (UsageRecord) async -> Void
+    ) async throws -> [String: String] {
         let messages: [[String: Any]] = [
-            ["role": "system", "content": RegionTranslationCodec.textSystemPrompt(policy: policy)],
-            ["role": "user", "content": RegionTranslationCodec.textUserPayload(blocks: blocks)]
+            ["role": "system", "content": systemPrompt],
+            ["role": "user", "content": RegionTranslationCodec.compactTextUserPayload(blocks: chunk)]
         ]
         let tracker = PartialTracker<[String: String]>()
-        let dynamicMaxTokens = min(4096, max(1800, blocks.count * 120 + 600))
+        let dynamicMaxTokens = min(4096, max(1024, chunk.count * 70 + 300))
         let raw = try await streamCompletion(
             model: model,
             messages: messages,
             maxTokens: dynamicMaxTokens,
             isVision: false,
             onText: { accumulated in
-                let parsed = RegionTranslationCodec.parseTextUpdates(from: accumulated)
+                let parsed = RegionTranslationCodec.parseCompactUpdates(from: accumulated, isFinal: false)
                 if !parsed.isEmpty, await tracker.acceptIfChanged(parsed) {
                     await onPartial(parsed)
                 }
             },
             onRecord: onRecord
         )
-        let final = RegionTranslationCodec.parseTextUpdates(from: raw)
+        return RegionTranslationCodec.parseCompactUpdates(from: raw, isFinal: true)
+    }
+
+    static func refineMathBlocks(
+        image: CGImage,
+        blocks: [LayoutTextBlock],
+        effectiveTarget: String,
+        onUpdate: @escaping @Sendable ([String: String]) async -> Void,
+        onRecord: @escaping @Sendable (UsageRecord) async -> Void
+    ) async {
+        // Skip doomed vision calls on text-only DeepSeek endpoint unless a separate vision model is configured.
+        let visionModel = ServicePreferences.effectiveVisionModel
+        guard !blocks.isEmpty,
+              (!ServicePreferences.regionVisionModel.isEmpty || ServicePreferences.provider != .deepseek) else {
+            return
+        }
+
+        let targets = Array(blocks.prefix(4))
+        let systemPrompt = RegionTranslationCodec.mathMicroCropSystemPrompt(effectiveTarget: effectiveTarget)
+        let imgW = CGFloat(image.width)
+        let imgH = CGFloat(image.height)
+        guard imgW > 10, imgH > 10 else { return }
+
+        await withTaskGroup(of: Void.self) { group in
+            for block in targets {
+                group.addTask {
+                    let pad: CGFloat = 10
+                    let x = max(0, CGFloat(block.box.x) / 1000.0 * imgW - pad)
+                    let y = max(0, CGFloat(block.box.y) / 1000.0 * imgH - pad)
+                    let r = min(imgW, CGFloat(block.box.right) / 1000.0 * imgW + pad)
+                    let b = min(imgH, CGFloat(block.box.bottom) / 1000.0 * imgH + pad)
+                    let cropRect = CGRect(x: x, y: y, width: max(8, r - x), height: max(8, b - y)).integral
+                    guard let cropped = image.cropping(to: cropRect),
+                          let dataURL = RegionCaptureService.encodeJPEGDataURL(cropped, maxDimension: 512, quality: 0.88) else {
+                        return
+                    }
+                    let messages: [[String: Any]] = [
+                        ["role": "system", "content": systemPrompt],
+                        [
+                            "role": "user",
+                            "content": [
+                                ["type": "text", "text": "ID: \(block.id)\nOCR hint: \(block.source)"],
+                                ["type": "image_url", "image_url": ["url": dataURL]]
+                            ]
+                        ]
+                    ]
+                    guard let raw = try? await streamCompletion(
+                        model: visionModel,
+                        messages: messages,
+                        maxTokens: 320,
+                        isVision: true,
+                        onText: { _ in },
+                        onRecord: onRecord
+                    ) else { return }
+                    let parsed = RegionTranslationCodec.parseCompactUpdates(from: raw, isFinal: true)
+                    if !parsed.isEmpty {
+                        await onUpdate(parsed)
+                    }
+                }
+            }
+        }
+    }
+
+    static func translateSoMImage(
+        _ image: CGImage,
+        blocks: [LayoutTextBlock],
+        policy: TranslationPolicy,
+        onPartial: @escaping @Sendable ([String: RegionTranslationCodec.BlockUpdate]) async -> Void,
+        onRecord: @escaping @Sendable (UsageRecord) async -> Void
+    ) async throws -> [String: RegionTranslationCodec.BlockUpdate] {
+        let annotated = RegionSoMRenderer.annotate(image: image, blocks: blocks) ?? image
+        guard let dataURL = RegionCaptureService.encodeJPEGDataURL(annotated, maxDimension: 1536, quality: 0.85) else {
+            throw RegionTranslationError.imageEncodingFailed
+        }
+        let model = ServicePreferences.effectiveVisionModel
+        let payload = RegionTranslationCodec.somVisionUserPayload(blocks: blocks)
+        let messages: [[String: Any]] = [
+            ["role": "system", "content": RegionTranslationCodec.somVisionSystemPrompt(policy: policy)],
+            [
+                "role": "user",
+                "content": [
+                    ["type": "text", "text": "Annotated SoM blocks JSON:\n\(payload)\nOutput NDJSON only."],
+                    ["type": "image_url", "image_url": ["url": dataURL]]
+                ]
+            ]
+        ]
+        let tracker = PartialTracker<[String: RegionTranslationCodec.BlockUpdate]>()
+        let dynamicMaxTokens = min(4096, max(2048, blocks.count * 130 + 700))
+        let raw = try await streamCompletion(
+            model: model,
+            messages: messages,
+            maxTokens: dynamicMaxTokens,
+            isVision: true,
+            onText: { accumulated in
+                let parsed = RegionTranslationCodec.parseSoMUpdates(from: accumulated)
+                if !parsed.isEmpty, await tracker.acceptIfChanged(parsed) {
+                    await onPartial(parsed)
+                }
+            },
+            onRecord: onRecord
+        )
+        let final = RegionTranslationCodec.parseSoMUpdates(from: raw)
         guard !final.isEmpty else { throw RegionTranslationError.emptyResult }
         return final
     }

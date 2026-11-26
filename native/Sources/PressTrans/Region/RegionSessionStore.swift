@@ -57,6 +57,7 @@ enum RegionSurfaceMode: String {
     private var copyResetTask: Task<Void, Never>?
     private var generation = UUID()
     private var lastOCRBlocks: [LayoutTextBlock] = []
+    private var lastOCRDocument: RegionTranslationDocument?
 
     init(screenRect: CGRect) {
         self.screenRect = screenRect
@@ -82,6 +83,7 @@ enum RegionSurfaceMode: String {
         screenRect = appKitRect
         capturedImage = nil
         lastOCRBlocks = []
+        lastOCRDocument = nil
         usageRecord = nil
         statusNotice = nil
         translatedBlockIDs = []
@@ -106,6 +108,7 @@ enum RegionSurfaceMode: String {
         screenRect = appKitRect
         capturedImage = image
         lastOCRBlocks = []
+        lastOCRDocument = nil
         usageRecord = nil
         statusNotice = nil
         translatedBlockIDs = []
@@ -161,6 +164,7 @@ enum RegionSurfaceMode: String {
         screenRect = rect
         capturedImage = nil
         lastOCRBlocks = []
+        lastOCRDocument = nil
         usageRecord = nil
         statusNotice = nil
         showOriginal = false
@@ -224,6 +228,7 @@ enum RegionSurfaceMode: String {
             }
 
             lastOCRBlocks = recognized.blocks
+            lastOCRDocument = recognized
             document = recognized
 
             if onlineReady {
@@ -259,8 +264,8 @@ enum RegionSurfaceMode: String {
         began: Date,
         generation current: UUID
     ) async {
-        let translatable = blocks.filter { !RegionBlockMerger.isNumericOrSymbolic($0.source) }
-        let preCompleted = Set(blocks.filter { RegionBlockMerger.isNumericOrSymbolic($0.source) }.map(\.id))
+        let translatable = blocks.filter { !$0.isCodeIdentifier && !RegionBlockMerger.isPureMathOrNumeric($0.source) }
+        let preCompleted = Set(blocks.filter { $0.isCodeIdentifier || RegionBlockMerger.isPureMathOrNumeric($0.source) }.map(\.id))
 
         activeRoute = .ocrTextLLM
         translatedBlockIDs = preCompleted
@@ -296,6 +301,24 @@ enum RegionSurfaceMode: String {
             )
             guard !Task.isCancelled, self.generation == current else { return }
             applyTranslations(finalMap, markReady: true)
+
+            let mathTargets = translatable.filter(\.needsMathVLM)
+            if !mathTargets.isEmpty, let img = capturedImage {
+                let effectiveTarget = RegionTranslationCache.resolveEffectiveTargetLanguage(blocks: translatable, policy: policy)
+                await RegionTranslator.refineMathBlocks(
+                    image: img,
+                    blocks: mathTargets,
+                    effectiveTarget: effectiveTarget,
+                    onUpdate: { [weak self] mathMap in
+                        await MainActor.run { [weak self] in
+                            guard let self, self.generation == current else { return }
+                            self.applyTranslations(mathMap, markReady: true)
+                        }
+                    },
+                    onRecord: { _ in }
+                )
+            }
+
             elapsedMs = Int(Date().timeIntervalSince(began) * 1000)
             phase = .ready
         } catch {
@@ -331,9 +354,63 @@ enum RegionSurfaceMode: String {
             if let localDoc = try? await RegionCaptureService.recognizeLocal(image: image, canvasSize: screenRect.size) {
                 guard !Task.isCancelled, generation == current else { return }
                 lastOCRBlocks = localDoc.blocks
+                lastOCRDocument = localDoc
             }
         }
         let anchorBlocks = lastOCRBlocks
+
+        if !anchorBlocks.isEmpty {
+            let translatable = anchorBlocks.filter { !RegionBlockMerger.isPureMathOrNumeric($0.source) }
+            let preCompleted = Set(anchorBlocks.filter { RegionBlockMerger.isPureMathOrNumeric($0.source) }.map(\.id))
+            document = RegionTranslationDocument(
+                mode: .visionLLM,
+                canvas: RegionTranslationDocument.CanvasSize(screenRect.size),
+                theme: lastOCRDocument?.theme ?? document.theme,
+                canvasBgHex: lastOCRDocument?.canvasBgHex ?? document.canvasBgHex,
+                bgUniformity: lastOCRDocument?.bgUniformity ?? document.bgUniformity,
+                blocks: anchorBlocks
+            )
+            translatedBlockIDs = preCompleted
+            if translatable.isEmpty {
+                elapsedMs = Int(Date().timeIntervalSince(began) * 1000)
+                phase = .ready
+                return
+            }
+            phase = .translating(completed: preCompleted.count, total: anchorBlocks.count, viaVision: true)
+            do {
+                let finalMap = try await RegionTranslator.translateSoMImage(
+                    image,
+                    blocks: translatable,
+                    policy: policy,
+                    onPartial: { [weak self] partialMap in
+                        await MainActor.run { [weak self] in
+                            guard let self, self.generation == current else { return }
+                            self.applySoMUpdates(partialMap, markReady: false)
+                            self.phase = .translating(
+                                completed: self.translatedBlockIDs.count,
+                                total: anchorBlocks.count,
+                                viaVision: true
+                            )
+                        }
+                    },
+                    onRecord: { [weak self] record in
+                        await MainActor.run { [weak self] in
+                            guard let self, self.generation == current else { return }
+                            self.usageRecord = record
+                        }
+                    }
+                )
+                guard !Task.isCancelled, self.generation == current else { return }
+                applySoMUpdates(finalMap, markReady: true)
+                elapsedMs = Int(Date().timeIntervalSince(began) * 1000)
+                phase = .ready
+            } catch {
+                guard !Task.isCancelled, self.generation == current else { return }
+                elapsedMs = Int(Date().timeIntervalSince(began) * 1000)
+                phase = .error(error.localizedDescription)
+            }
+            return
+        }
 
         do {
             let rawBlocks = try await RegionTranslator.translateImage(
@@ -395,6 +472,32 @@ enum RegionSurfaceMode: String {
             mode: markReady ? .textLLM : document.mode,
             canvas: document.canvas,
             theme: document.theme,
+            canvasBgHex: document.canvasBgHex,
+            bgUniformity: document.bgUniformity,
+            blocks: updated
+        )
+    }
+
+    private func applySoMUpdates(_ map: [String: RegionTranslationCodec.BlockUpdate], markReady: Bool) {
+        var updated = document.blocks
+        var newlyTranslated = translatedBlockIDs
+        for idx in updated.indices {
+            let id = updated[idx].id
+            if let update = map[id], !update.translation.isEmpty {
+                updated[idx].translation = update.translation
+                if let w = update.weight {
+                    updated[idx].weight = w
+                }
+                newlyTranslated.insert(id)
+            }
+        }
+        translatedBlockIDs = newlyTranslated
+        document = RegionTranslationDocument(
+            mode: markReady ? .visionLLM : document.mode,
+            canvas: document.canvas,
+            theme: document.theme,
+            canvasBgHex: document.canvasBgHex,
+            bgUniformity: document.bgUniformity,
             blocks: updated
         )
     }
@@ -409,14 +512,16 @@ enum RegionSurfaceMode: String {
 
     func copyBlock(_ block: LayoutTextBlock) {
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(block.translation, forType: .string)
+        NSPasteboard.general.setString(LayoutTextBlock.plainCopyText(block.translation), forType: .string)
         copiedBlockID = block.id
         copiedAll = false
         scheduleCopyReset()
     }
 
     func copyAll() {
-        let joined = document.blocks.map(\.translation).joined(separator: "\n\n")
+        let joined = document.blocks
+            .map { LayoutTextBlock.plainCopyText($0.translation) }
+            .joined(separator: "\n\n")
         guard !joined.isEmpty else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(joined, forType: .string)

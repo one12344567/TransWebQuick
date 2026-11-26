@@ -385,5 +385,205 @@ import PressTransCore
     let clearance = obsSampler.obstacleFreeClearance(for: botV, canvasSize: CGSize(width: 300, height: 120))
     precondition(clearance.right <= 700, "Clearance must stop before visual icon at x=420/600 (0.70): \(clearance)")
 
+    // 17. Pixel-level bold heading, near-body-size bold subheading, and inline bold span detection.
+    let weightRep = NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: 1100, pixelsHigh: 420, bitsPerSample: 8,
+        samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+    )!
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: weightRep)
+    NSColor.white.setFill()
+    NSRect(x: 0, y: 0, width: 1100, height: 420).fill()
+    let h1Attrs: [NSAttributedString.Key: Any] = [.font: NSFont.boldSystemFont(ofSize: 32), .foregroundColor: NSColor.black]
+    let subAttrs: [NSAttributedString.Key: Any] = [.font: NSFont.boldSystemFont(ofSize: 25), .foregroundColor: NSColor.black]
+    let regFont = NSFont.systemFont(ofSize: 24, weight: .regular)
+    let boldBodyFont = NSFont.systemFont(ofSize: 24, weight: .bold)
+    ("5 Preference Conditioned Compression" as NSString).draw(at: NSPoint(x: 40, y: 345), withAttributes: h1Attrs)
+    let inlineStr = NSMutableAttributedString(
+        string: "We instantiate the ",
+        attributes: [.font: regFont, .foregroundColor: NSColor.black]
+    )
+    inlineStr.append(NSAttributedString(
+        string: "preference conditioned module",
+        attributes: [.font: boldBodyFont, .foregroundColor: NSColor.black]
+    ))
+    inlineStr.append(NSAttributedString(
+        string: " for memory.",
+        attributes: [.font: regFont, .foregroundColor: NSColor.black]
+    ))
+    inlineStr.draw(at: NSPoint(x: 40, y: 265))
+    ("5.1 Preference Memory Encoding" as NSString).draw(at: NSPoint(x: 40, y: 175), withAttributes: subAttrs)
+    ("Given user requirements we construct tokens." as NSString).draw(at: NSPoint(x: 40, y: 105), withAttributes: [.font: regFont, .foregroundColor: NSColor.black])
+    NSGraphicsContext.restoreGraphicsState()
+
+    let weightDoc = try await RegionTextRecognizer.recognize(image: weightRep.cgImage!, canvasSize: CGSize(width: 550, height: 210))
+    precondition(weightDoc.blocks.count == 4, "Expected 4 hierarchy blocks, got \(weightDoc.blocks.count)")
+    precondition(weightDoc.blocks[0].role == .heading && weightDoc.blocks[0].weight == .bold, "Title must be bold heading: \(weightDoc.blocks[0])")
+    precondition(weightDoc.blocks[1].role == .body && weightDoc.blocks[1].weight == .regular, "Inline-bold paragraph must remain regular body")
+    precondition(weightDoc.blocks[1].styledSource?.contains("**") == true, "Inline bold span must be wrapped in **: \(weightDoc.blocks[1].styledSource ?? "nil")")
+    precondition(weightDoc.blocks[2].role == .heading && (weightDoc.blocks[2].weight == .bold || weightDoc.blocks[2].weight == .semibold), "5.1 subheading must be detected as bold heading: \(weightDoc.blocks[2])")
+    precondition(weightDoc.blocks[3].role == .body && weightDoc.blocks[3].weight == .regular, "Final regular paragraph must remain regular")
+
+    // 18. Structured document segmentation, formula-line immunity, and Clean Document Reflow.
+    let paperLines: [RegionBlockMerger.RawLine] = [
+        .init(box: NormalizedBox(x: 8, y: 17, w: 960, h: 40), text: "Backbone Models. We evaluate four models.", fontPt: 11.2, hasBoldLeadIn: true, styledText: "**Backbone Models.** We evaluate four models."),
+        .init(box: NormalizedBox(x: 8, y: 122, w: 960, h: 39), text: "Tools. We provide tools:", fontPt: 11.2, hasBoldLeadIn: true, styledText: "**Tools.** We provide tools:"),
+        .init(box: NormalizedBox(x: 6, y: 185, w: 800, h: 40), text: "• Sketchpad. A persistent workspace.", fontPt: 11.2),
+        .init(box: NormalizedBox(x: 6, y: 235, w: 800, h: 40), text: "• Retriever. A search tool.", fontPt: 11.2),
+        .init(box: NormalizedBox(x: 6, y: 310, w: 940, h: 40), text: "• Accuracy (Acc): We measure the fraction of instances where the agent make the correct final", fontPt: 11.2),
+        .init(box: NormalizedBox(x: 28, y: 356, w: 120, h: 34), text: "decision.", fontPt: 11.0),
+        .init(box: NormalizedBox(x: 6, y: 410, w: 940, h: 40), text: "• Normalized Satisfaction Ratio (nSAT): We measure partial correctness by", fontPt: 11.2),
+        .init(box: NormalizedBox(x: 28, y: 455, w: 620, h: 61), text: "gold requirements: nSAT = |R_chosen ∩ R_gold| / |R_gold|", fontPt: 19.3)
+    ]
+    let paperBlocks = RegionBlockMerger.merge(paperLines, canvasBgHex: "#FFFFFF", canvasHeight: 325)
+    precondition(paperBlocks.count == 6, "Expected 6 structured paper blocks (2 sections + 4 bullets), got \(paperBlocks.count)")
+    precondition(paperBlocks[2].source.contains("Sketchpad") && !paperBlocks[2].source.contains("Retriever"), "Bullets must never merge together")
+    precondition(paperBlocks[4].lines == 2 && paperBlocks[4].source.hasSuffix("decision."), "Hanging indent continuation must merge with its bullet")
+    precondition(paperBlocks[5].role != .heading && (paperBlocks[5].fontPt ?? 0) < 13.0, "Formula line must not become .heading or keep inflated 19.3pt")
+    let paperDoc = RegionTranslationDocument(mode: .textLLM, canvas: .init(width: 504, height: 325), theme: .light, canvasBgHex: "#FFFFFF", bgUniformity: 0.92, blocks: paperBlocks)
+    precondition(RegionLayoutSolver.isCleanDocumentPage(paperDoc, canvasSize: CGSize(width: 504, height: 325)))
+    let solvedPaper = RegionLayoutSolver.solve(document: paperDoc, canvasSize: CGSize(width: 504, height: 325))
+    let paperBodySizes = Set(solvedPaper.map(\.fontSize))
+    precondition(paperBodySizes.count == 1, "All body/bullet blocks in clean document must lock to identical fontSize: \(solvedPaper.map(\.fontSize))")
+    for i in solvedPaper.indices {
+        for j in solvedPaper.indices where j > i {
+            precondition(!solvedPaper[i].frame.intersects(solvedPaper[j].frame), "Reflowed document frames must not overlap")
+        }
+    }
+
+    // 19. Diagram + Math + Prose mixed page: stays .inPlace, stitches inline math, and detects vertical label.
+    let diagramLines: [RegionBlockMerger.RawLine] = [
+        .init(box: NormalizedBox(x: 93, y: 47, w: 190, h: 18), text: "Inputs of Memory Compressor", fontPt: 8.5, isBoldLine: true, relativeStroke: 1.32),
+        .init(box: NormalizedBox(x: 752, y: 47, w: 194, h: 18), text: "Memory Tokens Prefix Injection", fontPt: 8.5, isBoldLine: true, relativeStroke: 1.32),
+        .init(box: NormalizedBox(x: 355, y: 318, w: 12, h: 168), text: "Multimodal Encoder", fontPt: 9.0, isVertical: true),
+        .init(box: NormalizedBox(x: 12, y: 770, w: 968, h: 39), text: "We then encode each explored step in multimodal memory into a multimodal step representa-", fontPt: 11.4),
+        .init(box: NormalizedBox(x: 12, y: 803, w: 861, h: 42), text: "tion. Each step contains the ego-view image, map view, observation text, and action text:", fontPt: 11.4),
+        .init(box: NormalizedBox(x: 12, y: 923, w: 396, h: 49), text: "environment id: ẽt = et + ptime + penv", fontPt: 11.4),
+        .init(box: NormalizedBox(x: 403, y: 933, w: 109, h: 36), text: ", where pt", fontPt: 11.2),
+        .init(box: NormalizedBox(x: 498, y: 929, w: 478, h: 43), text: "time encodes the step index and penv encodes the", fontPt: 11.4)
+    ]
+    let diagramBlocks = RegionBlockMerger.merge(diagramLines, canvasBgHex: "#FFFFFF", canvasHeight: 759)
+    let diagramDoc = RegionTranslationDocument(mode: .textLLM, canvas: .init(width: 992, height: 759), theme: .light, canvasBgHex: "#FFFFFF", bgUniformity: 0.78, blocks: diagramBlocks)
+    precondition(!RegionLayoutSolver.isCleanDocumentPage(diagramDoc, canvasSize: CGSize(width: 992, height: 759)), "Diagram with side-by-side labels and vertical text must stay .inPlace")
+    let verticalBlock = diagramBlocks.first { $0.isVertical }
+    precondition(verticalBlock != nil && verticalBlock?.source == "Multimodal Encoder", "Expected vertical block")
+    let proseDiagramBlock = diagramBlocks.first { $0.source.contains("explored step") }
+    precondition(proseDiagramBlock?.role == .body && proseDiagramBlock?.weight == .regular, "Wide prose below diagram must stay .body/.regular, not .heading")
+    let stitchedMathBlock = diagramBlocks.first { $0.source.contains("environment id:") }
+    precondition(stitchedMathBlock != nil && stitchedMathBlock!.source.contains("where pt") && stitchedMathBlock!.source.contains("step index"), "Split inline math line must stitch into one block: \(stitchedMathBlock?.source ?? "nil")")
+
+    // 20. Set-of-Mark Renderer & Codec.
+    let somCG = RegionSoMRenderer.annotate(image: weightRep.cgImage!, blocks: weightDoc.blocks)
+    precondition(somCG != nil && somCG!.width > 0 && somCG!.height > 0, "SoM renderer must produce valid CGImage")
+    let somNDJSON = """
+    {"id":"b1","t":"**5 偏好条件多模态记忆压缩**","weight":"bold"}
+    {"id":"b2","t":"我们实例化为**偏好条件模块**。","weight":"regular"}
+    """
+    let somUpdates = RegionTranslationCodec.parseSoMUpdates(from: somNDJSON)
+    precondition(somUpdates["b1"]?.weight == .bold && somUpdates["b2"]?.translation == "我们实例化为**偏好条件模块**。")
+    precondition(LayoutTextBlock.stripBoldMarkers("**骨干模型。**我们评估") == "骨干模型。我们评估")
+
+    // 21. v3 Compact streaming line protocol.
+    let compactSys = RegionTranslationCodec.compactTextSystemPrompt(policy: mixedPolicy, effectiveTarget: "Chinese (Simplified)")
+    precondition(compactSys.contains("[C]") && compactSys.contains("WITHOUT parenthetical"))
+    let compactPayload = RegionTranslationCodec.compactTextUserPayload(blocks: [
+        LayoutTextBlock(id: "b1", box: NormalizedBox(x: 10, y: 10, w: 100, h: 30), source: "Baselines", translation: "Baselines", concise: true),
+        LayoutTextBlock(id: "b2", box: NormalizedBox(x: 10, y: 80, w: 700, h: 60), source: "We evaluate **Memory Compression**.", translation: "We evaluate **Memory Compression**.", concise: false)
+    ])
+    precondition(compactPayload == "b1|[C] Baselines\nb2|We evaluate **Memory Compression**.")
+    let partialCompact = "b1|[C] 基线\nb2|我们评估**记忆压缩"
+    let parsedPartialCompact = RegionTranslationCodec.parseCompactUpdates(from: partialCompact, isFinal: false)
+    precondition(parsedPartialCompact == ["b1": "基线"], "Partial trailing compact line must be ignored until newline: \(parsedPartialCompact)")
+    let parsedFinalCompact = RegionTranslationCodec.parseCompactUpdates(from: partialCompact, isFinal: true)
+    precondition(parsedFinalCompact == ["b1": "基线", "b2": "我们评估**记忆压缩"])
+
+    // 22. RegionMathParser AST & literal currency guard.
+    let fracSample = #"归一化满意度比率：$nSAT = \frac{|R_{\text{chosen}} \cap R_{\text{gold}}|}{|R_{\text{gold}}|}$"#
+    precondition(RegionMathParser.containsMath(fracSample) && RegionMathParser.containsFraction(fracSample))
+    let plainFrac = RegionMathParser.plainText(from: fracSample)
+    precondition(plainFrac.contains("∩") && plainFrac.contains("/") && !plainFrac.contains("\\frac"), "Plain math copy mismatch: \(plainFrac)")
+    let tildeSample = #"步骤表示 $\tilde{\mathbf{e}}_t = \mathbf{e}_t + \mathbf{p}_t^{\text{time}}$ 和 F1 ($\Delta$ 到 Oracle)"#
+    precondition(RegionMathParser.containsMath(tildeSample) && !RegionMathParser.containsFraction(tildeSample))
+    let plainTilde = RegionMathParser.plainText(from: tildeSample)
+    precondition(plainTilde.contains("Δ") && plainTilde.contains("_t") && plainTilde.contains("^time"))
+    precondition(!RegionMathParser.containsMath("Price is $100 and tax is $20."), "Literal currency must not trigger math mode")
+
+    // 23. Oriented 4-corner geometry (-24 deg tilted labels & -90 deg vertical label).
+    let orientedLines: [RegionBlockMerger.RawLine] = [
+        .init(box: NormalizedBox(x: 40, y: 200, w: 22, h: 180), text: "Accuracy (%)", fontPt: 10.0, isVertical: true, angleDeg: -90.0, orientedWidthPt: 90, orientedHeightPt: 12),
+        .init(box: NormalizedBox(x: 110, y: 760, w: 90, h: 65), text: "Memoryless", fontPt: 9.5, angleDeg: -24.0, orientedWidthPt: 58, orientedHeightPt: 13),
+        .init(box: NormalizedBox(x: 200, y: 760, w: 120, h: 80), text: "Text Summarization", fontPt: 9.5, angleDeg: -24.0, orientedWidthPt: 88, orientedHeightPt: 13)
+    ]
+    let orientedBlocks = RegionBlockMerger.merge(orientedLines, canvasBgHex: "#FFFFFF", canvasHeight: 400)
+    precondition(orientedBlocks.count == 3 && orientedBlocks[1].concise && abs(orientedBlocks[1].angleDeg + 24.0) < 0.1)
+    let orientedDoc = RegionTranslationDocument(mode: .textLLM, canvas: .init(width: 500, height: 400), theme: .light, canvasBgHex: "#FFFFFF", bgUniformity: 0.90, blocks: orientedBlocks)
+    precondition(!RegionLayoutSolver.isCleanDocumentPage(orientedDoc, canvasSize: CGSize(width: 500, height: 400)))
+    let solvedOriented = RegionLayoutSolver.solve(document: orientedDoc, canvasSize: CGSize(width: 500, height: 400))
+    precondition(abs(solvedOriented[0].angleDeg + 90.0) < 0.1 && abs(solvedOriented[1].angleDeg + 24.0) < 0.1)
+    precondition(solvedOriented[1].fontSize <= 11.0 && solvedOriented[2].fontSize <= 11.0, "Tilted label fontSize must stay compact: \(solvedOriented.map(\.fontSize))")
+
+    // 24. UI list barriers & 2-tone dark-slug + gray-description bitmap split.
+    let uiBarrierLines: [RegionBlockMerger.RawLine] = [
+        .init(box: NormalizedBox(x: 60, y: 100, w: 150, h: 36), text: "automation", bgHex: "#FFFFFF", fgHex: "#111111", hasLeftIcon: true, isCodeIdentifier: true),
+        .init(box: NormalizedBox(x: 230, y: 100, w: 680, h: 36), text: "Interactive guide to design...", bgHex: "#FFFFFF", fgHex: "#777777", hasVisualCompanion: true),
+        .init(box: NormalizedBox(x: 60, y: 200, w: 180, h: 36), text: "generative_ui", bgHex: "#F3F4F6", fgHex: "#111111", hasLeftIcon: true, isCodeIdentifier: true),
+        .init(box: NormalizedBox(x: 260, y: 200, w: 660, h: 36), text: "How to render rich widgets...", bgHex: "#F3F4F6", fgHex: "#777777", hasVisualCompanion: true)
+    ]
+    let uiBlocks = RegionBlockMerger.merge(uiBarrierLines, canvasBgHex: "#FFFFFF", canvasHeight: 200)
+    precondition(uiBlocks.count == 4, "UI rows with icons, ... ellipsis, and hover bg must never merge: \(uiBlocks.count)")
+    let uiDoc = RegionTranslationDocument(mode: .textLLM, canvas: .init(width: 500, height: 200), theme: .light, canvasBgHex: "#FFFFFF", bgUniformity: 0.92, blocks: uiBlocks)
+    precondition(!RegionLayoutSolver.isCleanDocumentPage(uiDoc, canvasSize: CGSize(width: 500, height: 200)))
+
+    let twoToneRep = NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: 960, pixelsHigh: 160, bitsPerSample: 8,
+        samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+    )!
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: twoToneRep)
+    NSColor.white.setFill()
+    NSRect(x: 0, y: 0, width: 960, height: 160).fill()
+    NSColor(white: 0.25, alpha: 1.0).setFill()
+    NSRect(x: 24, y: 74, width: 18, height: 18).fill() // left icon
+    let twoToneStr = NSMutableAttributedString(
+        string: "generative_ui ",
+        attributes: [.font: NSFont.systemFont(ofSize: 22, weight: .regular), .foregroundColor: NSColor(white: 0.08, alpha: 1)]
+    )
+    twoToneStr.append(NSAttributedString(
+        string: "How to render interactive widgets in chat",
+        attributes: [.font: NSFont.systemFont(ofSize: 22, weight: .regular), .foregroundColor: NSColor(white: 0.48, alpha: 1)]
+    ))
+    twoToneStr.draw(at: NSPoint(x: 62, y: 70))
+    NSGraphicsContext.restoreGraphicsState()
+    let twoToneDoc = try await RegionTextRecognizer.recognize(image: twoToneRep.cgImage!, canvasSize: CGSize(width: 480, height: 80))
+    precondition(twoToneDoc.blocks.count >= 2 && twoToneDoc.blocks.contains(where: { $0.source == "generative_ui" }), "Expected 2-tone UI row split: \(twoToneDoc.blocks.map(\.source))")
+
+    // 25. Pure math/numeric skip & garbled math VLM trigger.
+    precondition(RegionBlockMerger.isPureMathOrNumeric("0.310 (Δ=0.506)"))
+    precondition(RegionBlockMerger.isPureMathOrNumeric("0.310 (4=0.506)"))
+    precondition(RegionBlockMerger.isPureMathOrNumeric("MeMento_P"))
+    precondition(RegionBlockMerger.isPureMathOrNumeric("26%"))
+    precondition(RegionBlockMerger.isPureMathOrNumeric("mcp-app-development"))
+    precondition(RegionBlockMerger.detectNeedsMathVLM("F1 (A to Oracle)"))
+    precondition(RegionBlockMerger.detectNeedsMathVLM("Normalized Satisfaction Ratio: nSAT = |Rchosen n Rgold|"))
+    precondition(!RegionBlockMerger.detectNeedsMathVLM("0.310 (4=0.506)"))
+
+    // 26. RegionTranslationCache LRU & effective target language resolution.
+    let cache = RegionTranslationCache(capacity: 2)
+    let k1 = RegionTranslationCache.CacheKey(source: "Hello  world", effectiveTargetLanguage: "Chinese (Simplified)", concise: true)
+    let k2 = RegionTranslationCache.CacheKey(source: "Second", effectiveTargetLanguage: "Chinese (Simplified)", concise: true)
+    let k3 = RegionTranslationCache.CacheKey(source: "Third", effectiveTargetLanguage: "Chinese (Simplified)", concise: true)
+    await cache.set("你好世界", for: k1)
+    await cache.set("第二", for: k2)
+    _ = await cache.get(k1) // refresh k1
+    await cache.set("第三", for: k3) // evicts k2
+    let v1 = await cache.get(k1)
+    let v2 = await cache.get(k2)
+    let v3 = await cache.get(k3)
+    precondition(v1 == "你好世界" && v2 == nil && v3 == "第三")
+    let cnOnlyBlocks = [LayoutTextBlock(id: "c1", box: NormalizedBox(x: 0, y: 0, w: 100, h: 30), source: "这是一段中文测试", translation: "这是一段中文测试")]
+    precondition(RegionTranslationCache.resolveEffectiveTargetLanguage(blocks: cnOnlyBlocks, policy: mixedPolicy) == "English")
+    let mixedBlocks = cnOnlyBlocks + [LayoutTextBlock(id: "c2", box: NormalizedBox(x: 0, y: 40, w: 100, h: 30), source: "This is an English sentence", translation: "This is an English sentence")]
+    precondition(RegionTranslationCache.resolveEffectiveTargetLanguage(blocks: mixedBlocks, policy: mixedPolicy) == "Chinese (Simplified)")
+
     print("Region layout protocol, codecs, color sampler, merger, solver, and multi-zone Vision OCR checks passed")
 }

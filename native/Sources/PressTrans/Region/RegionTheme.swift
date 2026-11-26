@@ -45,6 +45,29 @@ enum RegionDesignTokens {
         return .system(size: size, weight: resolved, design: PopupAppearance.design)
     }
 
+    static func richBlockText(_ raw: String, size: CGFloat, baseWeight: LayoutTextBlock.FontWeight) -> Text {
+        let parts = raw.components(separatedBy: "**")
+        guard parts.count >= 3 else {
+            return Text(raw).font(blockFont(size: size, weight: baseWeight))
+        }
+        let hasUnclosed = (parts.count % 2 == 0)
+        var result = Text("")
+        for (idx, part) in parts.enumerated() {
+            guard !part.isEmpty else { continue }
+            let isBoldSpan = (idx % 2 == 1) && !(hasUnclosed && idx == parts.count - 1)
+            let piece = Text(part).font(blockFont(size: size, weight: isBoldSpan ? .bold : baseWeight))
+            result = result + piece
+        }
+        return result
+    }
+
+    static func documentBackdropColor(document: RegionTranslationDocument) -> Color {
+        if let hex = document.canvasBgHex, let rgb = RegionBlockMerger.parseHexRGB(hex) {
+            return Color(red: Double(rgb.r) / 255, green: Double(rgb.g) / 255, blue: Double(rgb.b) / 255)
+        }
+        return document.theme == .dark ? Color(white: 0.14) : Color(white: 0.99)
+    }
+
     static func patchColor(for block: LayoutTextBlock, theme: RegionTranslationDocument.SurfaceTheme) -> Color {
         if let hex = block.bgHex, let rgb = RegionBlockMerger.parseHexRGB(hex) {
             return Color(red: Double(rgb.r) / 255, green: Double(rgb.g) / 255, blue: Double(rgb.b) / 255)
@@ -69,5 +92,10 @@ enum RegionDesignTokens {
             return lum < 138 ? .white : Color(white: 0.1)
         }
         return theme == .dark ? .white : .primary
+    }
+
+    static func color(fromHex hex: String?, fallback: Color) -> Color {
+        guard let hex, let rgb = RegionBlockMerger.parseHexRGB(hex) else { return fallback }
+        return Color(red: Double(rgb.r) / 255, green: Double(rgb.g) / 255, blue: Double(rgb.b) / 255)
     }
 }

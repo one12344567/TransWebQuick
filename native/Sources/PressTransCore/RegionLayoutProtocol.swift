@@ -36,6 +36,8 @@ public struct RegionTranslationDocument: Codable, Equatable, Sendable {
     public var mode: SourceMode
     public var canvas: CanvasSize
     public var theme: SurfaceTheme
+    public var canvasBgHex: String?
+    public var bgUniformity: Double?
     public var blocks: [LayoutTextBlock]
 
     public init(
@@ -43,12 +45,16 @@ public struct RegionTranslationDocument: Codable, Equatable, Sendable {
         mode: SourceMode,
         canvas: CanvasSize,
         theme: SurfaceTheme = .light,
+        canvasBgHex: String? = nil,
+        bgUniformity: Double? = nil,
         blocks: [LayoutTextBlock]
     ) {
         self.version = version
         self.mode = mode
         self.canvas = canvas
         self.theme = theme
+        self.canvasBgHex = canvasBgHex
+        self.bgUniformity = bgUniformity
         self.blocks = blocks
     }
 
@@ -130,9 +136,22 @@ public struct LayoutTextBlock: Identifiable, Codable, Equatable, Sendable {
         case heading, body, caption, badge, button
     }
 
+    public struct StyledRun: Codable, Equatable, Sendable {
+        public var text: String
+        public var weight: FontWeight
+        public var fgHex: String?
+
+        public init(text: String, weight: FontWeight = .regular, fgHex: String? = nil) {
+            self.text = text
+            self.weight = weight
+            self.fgHex = fgHex
+        }
+    }
+
     public var id: String
     public var box: NormalizedBox
     public var source: String
+    public var styledSource: String?
     public var translation: String
     public var align: TextAlign
     public var weight: FontWeight
@@ -142,11 +161,21 @@ public struct LayoutTextBlock: Identifiable, Codable, Equatable, Sendable {
     public var fgHex: String?
     public var fontPt: Double?
     public var clearance: NormalizedBox?
+    public var isVertical: Bool
+    public var angleDeg: Double
+    public var orientedWidthPt: Double?
+    public var orientedHeightPt: Double?
+    public var hasLeftIcon: Bool
+    public var isCodeIdentifier: Bool
+    public var concise: Bool
+    public var needsMathVLM: Bool
+    public var runs: [StyledRun]?
 
     public init(
         id: String,
         box: NormalizedBox,
         source: String,
+        styledSource: String? = nil,
         translation: String,
         align: TextAlign = .leading,
         weight: FontWeight = .regular,
@@ -155,11 +184,21 @@ public struct LayoutTextBlock: Identifiable, Codable, Equatable, Sendable {
         bgHex: String? = nil,
         fgHex: String? = nil,
         fontPt: Double? = nil,
-        clearance: NormalizedBox? = nil
+        clearance: NormalizedBox? = nil,
+        isVertical: Bool = false,
+        angleDeg: Double = 0,
+        orientedWidthPt: Double? = nil,
+        orientedHeightPt: Double? = nil,
+        hasLeftIcon: Bool = false,
+        isCodeIdentifier: Bool = false,
+        concise: Bool = false,
+        needsMathVLM: Bool = false,
+        runs: [StyledRun]? = nil
     ) {
         self.id = id
         self.box = box
         self.source = source
+        self.styledSource = styledSource
         self.translation = translation
         self.align = align
         self.weight = weight
@@ -169,6 +208,49 @@ public struct LayoutTextBlock: Identifiable, Codable, Equatable, Sendable {
         self.fgHex = fgHex
         self.fontPt = fontPt
         self.clearance = clearance
+        self.isVertical = isVertical
+        self.angleDeg = angleDeg
+        self.orientedWidthPt = orientedWidthPt
+        self.orientedHeightPt = orientedHeightPt
+        self.hasLeftIcon = hasLeftIcon
+        self.isCodeIdentifier = isCodeIdentifier
+        self.concise = concise
+        self.needsMathVLM = needsMathVLM
+        self.runs = runs
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        box = try c.decode(NormalizedBox.self, forKey: .box)
+        source = try c.decode(String.self, forKey: .source)
+        styledSource = try c.decodeIfPresent(String.self, forKey: .styledSource)
+        translation = try c.decode(String.self, forKey: .translation)
+        align = try c.decodeIfPresent(TextAlign.self, forKey: .align) ?? .leading
+        weight = try c.decodeIfPresent(FontWeight.self, forKey: .weight) ?? .regular
+        role = try c.decodeIfPresent(BlockRole.self, forKey: .role) ?? .body
+        lines = max(1, try c.decodeIfPresent(Int.self, forKey: .lines) ?? 1)
+        bgHex = try c.decodeIfPresent(String.self, forKey: .bgHex)
+        fgHex = try c.decodeIfPresent(String.self, forKey: .fgHex)
+        fontPt = try c.decodeIfPresent(Double.self, forKey: .fontPt)
+        clearance = try c.decodeIfPresent(NormalizedBox.self, forKey: .clearance)
+        isVertical = try c.decodeIfPresent(Bool.self, forKey: .isVertical) ?? false
+        angleDeg = try c.decodeIfPresent(Double.self, forKey: .angleDeg) ?? 0
+        orientedWidthPt = try c.decodeIfPresent(Double.self, forKey: .orientedWidthPt)
+        orientedHeightPt = try c.decodeIfPresent(Double.self, forKey: .orientedHeightPt)
+        hasLeftIcon = try c.decodeIfPresent(Bool.self, forKey: .hasLeftIcon) ?? false
+        isCodeIdentifier = try c.decodeIfPresent(Bool.self, forKey: .isCodeIdentifier) ?? false
+        concise = try c.decodeIfPresent(Bool.self, forKey: .concise) ?? false
+        needsMathVLM = try c.decodeIfPresent(Bool.self, forKey: .needsMathVLM) ?? false
+        runs = try c.decodeIfPresent([StyledRun].self, forKey: .runs)
+    }
+
+    public static func stripBoldMarkers(_ text: String) -> String {
+        text.replacingOccurrences(of: "**", with: "")
+    }
+
+    public static func plainCopyText(_ text: String) -> String {
+        RegionMathParser.plainText(from: text)
     }
 }
 
@@ -183,6 +265,17 @@ public enum RegionBlockMerger {
         public var visionRect: CGRect?
         public var hasVisualCompanion: Bool
         public var clearance: NormalizedBox?
+        public var isBoldLine: Bool
+        public var hasBoldLeadIn: Bool
+        public var relativeStroke: Double?
+        public var styledText: String?
+        public var isVertical: Bool
+        public var angleDeg: Double
+        public var orientedWidthPt: Double?
+        public var orientedHeightPt: Double?
+        public var hasLeftIcon: Bool
+        public var isCodeIdentifier: Bool
+        public var runs: [LayoutTextBlock.StyledRun]?
 
         public init(
             box: NormalizedBox,
@@ -192,7 +285,18 @@ public enum RegionBlockMerger {
             fontPt: Double? = nil,
             visionRect: CGRect? = nil,
             hasVisualCompanion: Bool = false,
-            clearance: NormalizedBox? = nil
+            clearance: NormalizedBox? = nil,
+            isBoldLine: Bool = false,
+            hasBoldLeadIn: Bool = false,
+            relativeStroke: Double? = nil,
+            styledText: String? = nil,
+            isVertical: Bool = false,
+            angleDeg: Double = 0,
+            orientedWidthPt: Double? = nil,
+            orientedHeightPt: Double? = nil,
+            hasLeftIcon: Bool = false,
+            isCodeIdentifier: Bool = false,
+            runs: [LayoutTextBlock.StyledRun]? = nil
         ) {
             self.box = box
             self.text = text
@@ -202,6 +306,17 @@ public enum RegionBlockMerger {
             self.visionRect = visionRect
             self.hasVisualCompanion = hasVisualCompanion
             self.clearance = clearance
+            self.isBoldLine = isBoldLine
+            self.hasBoldLeadIn = hasBoldLeadIn
+            self.relativeStroke = relativeStroke
+            self.styledText = styledText
+            self.isVertical = isVertical
+            self.angleDeg = angleDeg
+            self.orientedWidthPt = orientedWidthPt
+            self.orientedHeightPt = orientedHeightPt
+            self.hasLeftIcon = hasLeftIcon
+            self.isCodeIdentifier = isCodeIdentifier
+            self.runs = runs
         }
     }
 
@@ -222,6 +337,82 @@ public enum RegionBlockMerger {
         return cleaned.unicodeScalars.allSatisfy { !CharacterSet.letters.contains($0) }
     }
 
+    public static func isCodeIdentifier(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              !trimmed.contains(where: \.isWhitespace),
+              trimmed.contains("_") || trimmed.contains("-") else {
+            return false
+        }
+        return trimmed.range(of: #"^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)+$"#, options: .regularExpression) != nil
+    }
+
+    public static func isPureMathOrNumeric(_ text: String) -> Bool {
+        if isNumericOrSymbolic(text) { return true }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+
+        // Table cells like "0.310 (Δ=0.506)" or OCR-misread "0.310 (4=0.506)" / "0.310 (A=0.506)"
+        if trimmed.range(of: #"^[\d\.\-\+%~≈≤≥<>]+\s*(?:\([Δ∆A4]\s*=\s*[\d\.]+\))?$"#, options: .regularExpression) != nil {
+            return true
+        }
+        // Subscripted / camel-case model tags like MeMento, MeMento_P, MeMentoP, MeMentoT, MeMentoU
+        if !trimmed.contains(where: \.isWhitespace) {
+            if trimmed == "MeMento"
+                || trimmed.range(of: #"^[A-Za-z]+_[A-Za-z0-9]+$"#, options: .regularExpression) != nil
+                || trimmed.range(of: #"^MeMento[PTU]$"#, options: .regularExpression) != nil {
+                return true
+            }
+            if isCodeIdentifier(trimmed) { return true }
+        }
+        // Short pure symbolic equations with no natural-language words
+        if trimmed.contains("=") && trimmed.count <= 26 {
+            let mathTokens: Set<String> = ["fenc", "jenc", "ptime", "penv", "nsat", "kmax", "rgold", "rchosen", "ee", "xt", "et"]
+            let words = trimmed.split(whereSeparator: { !$0.isLetter }).map { String($0).lowercased() }
+            let hasProseWord = words.contains { $0.count >= 4 && !mathTokens.contains($0) }
+            if !hasProseWord { return true }
+        }
+        return false
+    }
+
+    public static func detectNeedsMathVLM(_ text: String) -> Bool {
+        if isPureMathOrNumeric(text) { return false }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        let garbledHints = ["Rehosen", "Rchosen", "Rgold", "Kmax", "fenc", "Jenc", "ptime", "penv", "A to Oracle", "4 to Oracle", "ẽ", "embedding 2.", "[R", "|R"]
+        if garbledHints.contains(where: { trimmed.contains($0) }) { return true }
+        if isFormulaOrFractionLine(trimmed) && trimmed.split(whereSeparator: \.isWhitespace).count >= 4 {
+            return true
+        }
+        return false
+    }
+
+    public static func isFormulaOrFractionLine(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        if trimmed.contains("=") {
+            let mathHints = ["∩", "×", "∈", "∑", "{", "}", "|", "_", "^", "+", "−", "nSAT", "EE", "ẽ", "xt =", "et =", "fenc", "Kmax", "Rgold"]
+            if mathHints.contains(where: { trimmed.contains($0) }) { return true }
+        }
+        if trimmed.count <= 18 && !trimmed.contains(".") && !trimmed.contains(":") {
+            if trimmed.hasPrefix("|") || trimmed.hasPrefix("[R") || trimmed.hasPrefix("R_") {
+                return true
+            }
+        }
+        return false
+    }
+
+    public static func startsListItem(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let first = trimmed.first else { return false }
+        if ["•", "◦", "▪", "▫", "‣", "–", "—"].contains(first) { return true }
+        if trimmed.hasPrefix("- ") || trimmed.hasPrefix("* ") { return true }
+        if trimmed.range(of: #"^(?:\(\d+\)|\d+\.)\s+"#, options: .regularExpression) != nil {
+            return true
+        }
+        return false
+    }
+
     public static func merge(
         _ rawLines: [RawLine],
         canvasBgHex: String? = nil,
@@ -238,7 +429,18 @@ public enum RegionBlockMerger {
                     fontPt: $0.fontPt,
                     visionRect: $0.visionRect,
                     hasVisualCompanion: $0.hasVisualCompanion,
-                    clearance: $0.clearance
+                    clearance: $0.clearance,
+                    isBoldLine: $0.isBoldLine,
+                    hasBoldLeadIn: $0.hasBoldLeadIn,
+                    relativeStroke: $0.relativeStroke,
+                    styledText: $0.styledText,
+                    isVertical: $0.isVertical,
+                    angleDeg: $0.angleDeg,
+                    orientedWidthPt: $0.orientedWidthPt,
+                    orientedHeightPt: $0.orientedHeightPt,
+                    hasLeftIcon: $0.hasLeftIcon,
+                    isCodeIdentifier: $0.isCodeIdentifier,
+                    runs: $0.runs
                 )
             }
             .filter { !$0.text.isEmpty }
@@ -259,12 +461,13 @@ public enum RegionBlockMerger {
         }
         guard !cleaned.isEmpty else { return [] }
 
-        let sorted = cleaned.sorted {
+        let initialSorted = cleaned.sorted {
             if abs($0.box.y - $1.box.y) > min($0.box.h, $1.box.h) / 2 {
                 return $0.box.y < $1.box.y
             }
             return $0.box.x < $1.box.x
         }
+        let sorted = stitchInlineFragments(initialSorted)
 
         // Pre-detect lines that share a horizontal row with another column (OCR text, numbers, or non-text icons).
         var hasRowCompanion = Set<Int>()
@@ -323,8 +526,15 @@ public enum RegionBlockMerger {
         let medianH = heights[heights.count / 2]
 
         let clusterTexts = ordered.map { joinLines($0.lines.map(\.text)) }
+        let clusterStyledTexts: [String?] = ordered.map { cluster in
+            guard cluster.lines.contains(where: { $0.styledText != nil }) else { return nil }
+            let joined = joinLines(cluster.lines.map { $0.styledText ?? $0.text })
+            return joined
+                .replacingOccurrences(of: "** **", with: " ")
+                .replacingOccurrences(of: "**  **", with: " ")
+        }
         let clusterAvgHeights = ordered.map { $0.lines.map(\.box.h).reduce(0, +) / max(1, $0.lines.count) }
-        let clusterMeasuredPts: [Double?] = ordered.enumerated().map { idx, cluster in
+        var clusterMeasuredPts: [Double?] = ordered.enumerated().map { idx, cluster in
             let pts = cluster.lines.compactMap(\.fontPt).sorted()
             if !pts.isEmpty { return pts[pts.count / 2] }
             if let canvasHeight {
@@ -334,12 +544,23 @@ public enum RegionBlockMerger {
             return nil
         }
 
-        // Character-weighted median baseline body font size across non-numeric blocks.
+        // Prefer wide prose blocks for bodyRefPt so small diagram labels never drag the page baseline down.
         let bodyRefPt: Double? = {
+            let wideProse = ordered.indices.filter { idx in
+                let c = ordered[idx]
+                let t = clusterTexts[idx]
+                return c.box.w >= 450
+                    && t.count >= 35
+                    && !c.lines.allSatisfy(\.isVertical)
+                    && !c.lines.contains { abs($0.angleDeg) > 4 }
+                    && !isFormulaOrFractionLine(t)
+                    && !isNumericOrSymbolic(t)
+                    && clusterMeasuredPts[idx] != nil
+            }
             var weightedPts: [Double] = []
             let nonNumeric = ordered.indices.filter { !isNumericOrSymbolic(clusterTexts[$0]) && clusterMeasuredPts[$0] != nil }
             let longNonNumeric = nonNumeric.filter { clusterTexts[$0].count >= 16 }
-            let chosen = longNonNumeric.isEmpty ? nonNumeric : longNonNumeric
+            let chosen = !wideProse.isEmpty ? wideProse : (longNonNumeric.isEmpty ? nonNumeric : longNonNumeric)
             for idx in chosen {
                 guard let pt = clusterMeasuredPts[idx] else { continue }
                 let rep = max(1, min(8, clusterTexts[idx].count / 12))
@@ -353,6 +574,15 @@ public enum RegionBlockMerger {
             return weightedPts[weightedPts.count / 2]
         }()
 
+        // Clamp formula/fraction lines to bodyRefPt so stacked numerators/denominators never inflate them into headings.
+        if let bodyRefPt {
+            for idx in ordered.indices {
+                if isFormulaOrFractionLine(clusterTexts[idx]), let pt = clusterMeasuredPts[idx], pt > bodyRefPt * 1.15 {
+                    clusterMeasuredPts[idx] = bodyRefPt
+                }
+            }
+        }
+
         // Precompute preliminary surface flags to distinguish plain list columns from isolated colored pills.
         let clusterBgs = ordered.map { medianHex($0.lines.compactMap(\.bgHex)) }
         let rawDistinctSurface: [Bool] = ordered.indices.map { idx in
@@ -362,18 +592,54 @@ public enum RegionBlockMerger {
 
         return ordered.enumerated().map { index, cluster in
             let text = clusterTexts[index]
+            let styledText = clusterStyledTexts[index]
             let avgLineH = clusterAvgHeights[index]
             let clusterPt = clusterMeasuredPts[index]
+            let clusterIsVertical = cluster.lines.allSatisfy { $0.isVertical || abs($0.angleDeg) >= 75 }
+            let clusterAngleDeg: Double = {
+                if cluster.lines.count == 1 {
+                    let a = cluster.lines[0].angleDeg
+                    if abs(a) > 4 { return a }
+                    return clusterIsVertical ? -90 : 0
+                }
+                let angles = cluster.lines.map(\.angleDeg).filter { abs($0) > 4 }.sorted()
+                if !angles.isEmpty && angles.count == cluster.lines.count {
+                    return angles[angles.count / 2]
+                }
+                return clusterIsVertical ? -90 : 0
+            }()
+            let clusterOrientedW: Double? = cluster.lines.count == 1 ? cluster.lines[0].orientedWidthPt : nil
+            let clusterOrientedH: Double? = cluster.lines.count == 1 ? cluster.lines[0].orientedHeightPt : nil
+            let clusterHasLeftIcon = cluster.lines.contains(where: \.hasLeftIcon)
+            let clusterIsCodeId = cluster.lines.count == 1 && cluster.lines[0].isCodeIdentifier
+            let clusterIsBold = cluster.lines.allSatisfy(\.isBoldLine)
+            let relStrokes = cluster.lines.compactMap(\.relativeStroke).sorted()
+            let clusterRelStroke: Double? = relStrokes.isEmpty ? nil : relStrokes[relStrokes.count / 2]
+            let isFormula = isFormulaOrFractionLine(text)
 
             let endsWithSentencePunct: Bool = {
                 guard let last = text.trimmingCharacters(in: .whitespacesAndNewlines).last else { return false }
                 return [".", "。", "!", "！", "?", "？"].contains(last)
             }()
 
+            let bgHex = clusterBgs[index]
+            let fgHex = medianHex(cluster.lines.compactMap(\.fgHex))
+            let plainListSiblings = ordered.indices.filter { otherIdx in
+                otherIdx != index && !rawDistinctSurface[otherIdx] && abs(ordered[otherIdx].box.x - cluster.box.x) <= 20
+            }.count
+            let hasDistinctSurface = rawDistinctSurface[index] && plainListSiblings < 2
+
             let isHeading: Bool
-            if let clusterPt, let bodyRefPt {
-                isHeading = cluster.lines.count <= 2 && text.count <= 90 && !endsWithSentencePunct
-                    && clusterPt >= max(15.5, bodyRefPt * 1.28)
+            if clusterIsVertical || isFormula || text.contains("=") {
+                isHeading = false
+            } else if let clusterPt, let bodyRefPt {
+                let largeHeading = cluster.lines.count <= 2 && text.count <= 95 && !endsWithSentencePunct
+                    && clusterPt >= max(14.5, bodyRefPt * 1.24)
+                    && (clusterIsBold || clusterPt >= max(16.0, bodyRefPt * 1.32))
+                let boldSubheading = clusterIsBold && cluster.lines.count == 1 && text.count <= 95
+                    && !endsWithSentencePunct && !hasDistinctSurface && !cluster.hasCompanion
+                    && clusterPt >= bodyRefPt * 0.94
+                isHeading = largeHeading || boldSubheading
             } else {
                 isHeading = cluster.lines.count <= 2 && text.count <= 90 && !endsWithSentencePunct
                     && avgLineH >= Int(Double(medianH) * 1.35) + 4
@@ -387,16 +653,9 @@ public enum RegionBlockMerger {
                 let xSpread = (xs.max() ?? 0) - (xs.min() ?? 0)
                 return midSpread <= 12 && xSpread >= 4 && midSpread <= xSpread
             }()
-            let isCentered = intraCentered || (cluster.box.w < 700 && abs(cluster.box.midX - 500) <= 35)
-            let isRightEdge = cluster.lines.count == 1 && cluster.box.right >= 880 && cluster.box.w <= 220
+            let isCentered = !clusterIsVertical && (intraCentered || (cluster.box.w < 700 && abs(cluster.box.midX - 500) <= 35))
+            let isRightEdge = !clusterIsVertical && cluster.lines.count == 1 && cluster.box.right >= 880 && cluster.box.w <= 220
             let wordCount = text.split(whereSeparator: \.isWhitespace).count
-            let bgHex = clusterBgs[index]
-            let fgHex = medianHex(cluster.lines.compactMap(\.fgHex))
-
-            let plainListSiblings = ordered.indices.filter { otherIdx in
-                otherIdx != index && !rawDistinctSurface[otherIdx] && abs(ordered[otherIdx].box.x - cluster.box.x) <= 20
-            }.count
-            let hasDistinctSurface = rawDistinctSurface[index] && plainListSiblings < 2
 
             let isSmall: Bool
             if let clusterPt, let bodyRefPt {
@@ -409,10 +668,13 @@ public enum RegionBlockMerger {
             let weight: LayoutTextBlock.FontWeight
             if isHeading {
                 role = .heading
-                weight = .semibold
+                weight = (clusterIsBold || (clusterRelStroke ?? 0) >= 1.28) ? .bold : .semibold
             } else if hasDistinctSurface && cluster.lines.count == 1 && wordCount <= 3 && cluster.box.w <= 340 {
                 role = isSmall ? .badge : .button
-                weight = .medium
+                weight = clusterIsBold ? .bold : .medium
+            } else if clusterIsBold {
+                role = isSmall ? .caption : .body
+                weight = ((clusterRelStroke ?? 1.25) >= 1.32) ? .bold : .semibold
             } else if isSmall {
                 role = .caption
                 weight = .regular
@@ -435,10 +697,22 @@ public enum RegionBlockMerger {
                 return NormalizedBox(x: minX, y: minY, w: max(1, maxR - minX), h: max(1, maxB - minY))
             }()
 
+            let isConcise = abs(clusterAngleDeg) > 4
+                || clusterIsVertical
+                || role == .badge
+                || role == .button
+                || clusterHasLeftIcon
+                || text.hasSuffix("...")
+                || text.hasSuffix("…")
+                || (cluster.lines.count <= 2 && cluster.box.w < 420 && (cluster.hasCompanion || text.count < 45))
+            let needsMathVLM = detectNeedsMathVLM(text)
+            let clusterRuns = cluster.lines.count == 1 ? cluster.lines[0].runs : nil
+
             return LayoutTextBlock(
                 id: "b\(index + 1)",
                 box: cluster.box,
                 source: text,
+                styledSource: styledText,
                 translation: text,
                 align: align,
                 weight: weight,
@@ -447,7 +721,16 @@ public enum RegionBlockMerger {
                 bgHex: bgHex,
                 fgHex: fgHex,
                 fontPt: clusterPt,
-                clearance: clearance
+                clearance: clearance,
+                isVertical: clusterIsVertical,
+                angleDeg: clusterAngleDeg,
+                orientedWidthPt: clusterOrientedW,
+                orientedHeightPt: clusterOrientedH,
+                hasLeftIcon: clusterHasLeftIcon,
+                isCodeIdentifier: clusterIsCodeId,
+                concise: isConcise,
+                needsMathVLM: needsMathVLM,
+                runs: clusterRuns
             )
         }
     }
@@ -463,17 +746,32 @@ public enum RegionBlockMerger {
         var bestGap = Int.max
 
         for (index, cluster) in clusters.enumerated() {
-            // 0. Never merge across pure numeric/symbolic cells or horizontal divider lines.
+            // 0. Never merge vertical/tilted text, pure numeric/symbolic cells, list item starts, UI icon rows, truncation lines, bold transitions, or across horizontal dividers.
+            if cluster.lastLine.isVertical || line.isVertical { continue }
+            if abs(cluster.lastLine.angleDeg) > 4 || abs(line.angleDeg) > 4 || abs(cluster.lastLine.angleDeg - line.angleDeg) > 6 { continue }
+            if cluster.lastLine.text.hasSuffix("...") || cluster.lastLine.text.hasSuffix("…") { continue }
+            if line.hasLeftIcon || cluster.lastLine.hasLeftIcon { continue }
+            if line.isCodeIdentifier || cluster.lastLine.isCodeIdentifier { continue }
             if isNumericOrSymbolic(cluster.lastLine.text) || isNumericOrSymbolic(line.text) { continue }
+            if startsListItem(line.text) { continue }
+            if cluster.lastLine.isBoldLine != line.isBoldLine { continue }
             if dividerCheck?(cluster.lastLine, line) == true { continue }
 
             let prev = cluster.lastLine.box
             let minH = max(1, min(prev.h, line.box.h))
             let maxH = max(prev.h, line.box.h)
 
-            // 1. Similar line height & measured point size.
-            guard maxH <= Int(Double(minH) * 1.38) + 2 else { continue }
-            if let pA = cluster.lastLine.fontPt, let pB = line.fontPt,
+            // 0b. Hanging-indent return jump: when a continuation line returns left to start a new paragraph/section.
+            if cluster.lastLine.box.x - line.box.x >= 12 { continue }
+
+            // 1. Similar line height & measured point size (relaxed for stacked-fraction formulas & tight-box last lines).
+            let eitherIsFormula = isFormulaOrFractionLine(cluster.lastLine.text) || isFormulaOrFractionLine(line.text)
+            let sameLeftEdge = abs(cluster.box.x - line.box.x) <= 15
+            let maxHLimit = eitherIsFormula
+                ? Int(Double(minH) * 2.2) + 4
+                : (sameLeftEdge ? Int(Double(minH) * 1.65) + 2 : Int(Double(minH) * 1.38) + 2)
+            guard maxH <= maxHLimit else { continue }
+            if !eitherIsFormula, let pA = cluster.lastLine.fontPt, let pB = line.fontPt,
                max(pA, pB) > min(pA, pB) * 1.45 {
                 continue
             }
@@ -502,6 +800,15 @@ public enum RegionBlockMerger {
             let proseLimit = max(10, Int(Double(maxH) * 1.02))
             guard gap >= minGap && gap <= proseLimit else { continue }
 
+            // 3b. Bold run-in lead-in header (e.g. "Agent Design.", "Tools.") starts a new paragraph.
+            if line.hasBoldLeadIn {
+                let prevLast = cluster.lastLine.text.trimmingCharacters(in: .whitespacesAndNewlines).last
+                let prevEnded = prevLast.map { [".", "。", ":", "：", "!", "！", "?", "？"].contains($0) } ?? false
+                if prevEnded || gap > max(3, Int(Double(maxH) * 0.25)) {
+                    continue
+                }
+            }
+
             if cluster.hasCompanion || hasCompanion {
                 if cluster.hasCompanion && hasCompanion && (cluster.hasNumericCompanion || hasNumericCompanion) {
                     continue
@@ -523,18 +830,27 @@ public enum RegionBlockMerger {
                 continue
             }
 
-            // 4. Same column: horizontal overlap plus left-edge or center alignment.
+            // 4. Same column: horizontal overlap plus left-edge or center alignment (allowing bullet hanging indents).
             let horizOverlap = min(cluster.box.right, line.box.right) - max(cluster.box.x, line.box.x)
             guard horizOverlap > 0 else { continue }
             let alignTol = (cluster.hasCompanion || hasCompanion) ? max(26, minH * 2) : max(35, minH * 2)
-            let leftAligned = abs(cluster.box.x - line.box.x) <= alignTol
+            let firstX = cluster.lines.first?.box.x ?? cluster.box.x
+            let isBulletHangingIndent = cluster.lines.first.map { startsListItem($0.text) } ?? false
+                && line.box.x >= firstX && line.box.x <= firstX + 48
+            let isFormulaDenominator = cluster.lastLine.text.contains("=")
+                && isFormulaOrFractionLine(line.text)
+                && line.text.count <= 16
+                && line.box.w <= 200
+            let leftAligned = abs(cluster.box.x - line.box.x) <= alignTol || abs(prev.x - line.box.x) <= alignTol || isBulletHangingIndent || isFormulaDenominator
             let centerAligned = abs(cluster.box.midX - line.box.midX) <= alignTol
             guard leftAligned || centerAligned else { continue }
 
-            // 5. Do not merge across starkly different background patches.
-            if let prevBg = cluster.lines.last?.bgHex, let curBg = line.bgHex,
-               !colorsSimilar(prevBg, curBg, maxChannelDelta: 65) {
-                continue
+            // 5. Do not merge across different background patches (tighter for single-line UI/table rows to catch hover highlights).
+            if let prevBg = cluster.lines.last?.bgHex, let curBg = line.bgHex {
+                let bgDelta = (cluster.lines.count == 1 && (cluster.hasCompanion || hasCompanion || line.hasLeftIcon || cluster.lastLine.hasLeftIcon)) ? 10 : 65
+                if !colorsSimilar(prevBg, curBg, maxChannelDelta: bgDelta) {
+                    continue
+                }
             }
 
             if gap < bestGap {
@@ -543,6 +859,67 @@ public enum RegionBlockMerger {
             }
         }
         return bestIndex
+    }
+
+    private static func stitchInlineFragments(_ sorted: [RawLine]) -> [RawLine] {
+        guard sorted.count >= 2 else { return sorted }
+        var result: [RawLine] = []
+        result.reserveCapacity(sorted.count)
+        for cur in sorted {
+            guard let last = result.last,
+                  !last.isVertical, !cur.isVertical,
+                  abs(last.angleDeg) <= 4, abs(cur.angleDeg) <= 4,
+                  !last.hasLeftIcon, !cur.hasLeftIcon,
+                  !last.isCodeIdentifier, !cur.isCodeIdentifier,
+                  !isNumericOrSymbolic(last.text), !isNumericOrSymbolic(cur.text) else {
+                result.append(cur)
+                continue
+            }
+            let fgOk: Bool = {
+                if let aHex = last.fgHex, let bHex = cur.fgHex,
+                   let a = parseHexRGB(aHex), let b = parseHexRGB(bHex) {
+                    let lA = 0.299 * Double(a.r) + 0.587 * Double(a.g) + 0.114 * Double(a.b)
+                    let lB = 0.299 * Double(b.r) + 0.587 * Double(b.g) + 0.114 * Double(b.b)
+                    return abs(lA - lB) < 40
+                }
+                return true
+            }()
+            let minH = max(1, min(last.box.h, cur.box.h))
+            let vOverlap = min(last.box.bottom, cur.box.bottom) - max(last.box.y, cur.box.y)
+            let hGap = cur.box.x - last.box.right
+            let sameRow = Double(vOverlap) / Double(minH) >= 0.55
+            let tightGap = hGap >= -minH && hGap <= max(10, Int(Double(minH) * 0.45))
+            let bgOk: Bool = {
+                if let a = last.bgHex, let b = cur.bgHex { return colorsSimilar(a, b, maxChannelDelta: 45) }
+                return true
+            }()
+            let bothShortHeaders = last.box.w < 160 && cur.box.w < 160 && (last.text.first?.isUppercase ?? false) && (cur.text.first?.isUppercase ?? false) && !last.text.contains("=")
+            let firstCur = cur.text.first
+            let continuationCue = (firstCur.map { $0.isLowercase || [",", ";", ".", ")"].contains($0) } ?? false)
+                || last.text.contains("=") || last.text.contains("+")
+                || (last.box.w + cur.box.w >= 450 && hGap <= max(6, Int(Double(minH) * 0.25)))
+
+            if sameRow && tightGap && bgOk && fgOk && !bothShortHeaders && continuationCue {
+                let noSpace = firstCur.map { [",", ";", ".", ")"].contains($0) } ?? false
+                let sep = noSpace ? "" : " "
+                var merged = last
+                merged.box = last.box.union(cur.box)
+                merged.text = last.text + sep + cur.text
+                if last.styledText != nil || cur.styledText != nil {
+                    merged.styledText = (last.styledText ?? last.text) + sep + (cur.styledText ?? cur.text)
+                }
+                if let p1 = last.fontPt, let p2 = cur.fontPt {
+                    merged.fontPt = min(p1, p2)
+                }
+                if let c1 = last.clearance, let c2 = cur.clearance {
+                    merged.clearance = c1.union(c2)
+                }
+                result[result.count - 1] = merged
+            } else {
+                result.append(cur)
+            }
+        }
+        return result
     }
 
     private static func isStandaloneRecordEnd(_ text: String) -> Bool {
@@ -639,12 +1016,82 @@ public enum RegionLayoutSolver {
         public let lineSpacing: CGFloat
         public let tracking: CGFloat
         public let centerVertically: Bool
+        public let angleDeg: Double
 
         public var id: String { block.id }
+
+        public init(
+            block: LayoutTextBlock,
+            frame: CGRect,
+            eraseFrame: CGRect,
+            fontSize: CGFloat,
+            lineSpacing: CGFloat,
+            tracking: CGFloat,
+            centerVertically: Bool,
+            angleDeg: Double = 0
+        ) {
+            self.block = block
+            self.frame = frame
+            self.eraseFrame = eraseFrame
+            self.fontSize = fontSize
+            self.lineSpacing = lineSpacing
+            self.tracking = tracking
+            self.centerVertically = centerVertically
+            self.angleDeg = angleDeg
+        }
+    }
+
+    public static func isCleanDocumentPage(_ document: RegionTranslationDocument, canvasSize: CGSize) -> Bool {
+        guard (document.bgUniformity ?? 0) >= 0.70,
+              document.blocks.count >= 3,
+              canvasSize.width > 4, canvasSize.height > 4 else {
+            return false
+        }
+        if document.blocks.contains(where: {
+            $0.isVertical
+                || abs($0.angleDeg) > 4
+                || $0.hasLeftIcon
+                || $0.role == .button
+                || $0.role == .badge
+                || $0.source.hasSuffix("...")
+                || $0.source.hasSuffix("…")
+        }) {
+            return false
+        }
+        if let canvasBg = document.canvasBgHex,
+           document.blocks.allSatisfy({ $0.lines == 1 }),
+           document.blocks.contains(where: { block in
+               guard let bg = block.bgHex else { return false }
+               return !RegionBlockMerger.colorsSimilar(bg, canvasBg, maxChannelDelta: 10)
+           }) {
+            return false
+        }
+        let rects = document.blocks.map { $0.box.rect(in: canvasSize) }
+        // Reject tables, sidebars with right-edge timestamps, or diagrams with side-by-side labels
+        // (ignoring isolated stacked-fraction denominators next to a formula line).
+        for i in rects.indices {
+            for j in rects.indices where j > i {
+                let a = rects[i], b = rects[j]
+                let minH = max(1, min(a.height, b.height))
+                let vOverlap = min(a.maxY, b.maxY) - max(a.minY, b.minY)
+                let hOverlap = min(a.maxX, b.maxX) - max(a.minX, b.minX)
+                if Double(vOverlap) / Double(minH) >= 0.45 && hOverlap <= 0 {
+                    let aFrac = RegionBlockMerger.isFormulaOrFractionLine(document.blocks[i].source)
+                    let bFrac = RegionBlockMerger.isFormulaOrFractionLine(document.blocks[j].source)
+                    if (aFrac || bFrac) && (document.blocks[i].box.w <= 150 || document.blocks[j].box.w <= 150) {
+                        continue
+                    }
+                    return false
+                }
+            }
+        }
+        let wideCount = document.blocks.filter { $0.box.w >= 380 || $0.lines >= 2 }.count
+        return Double(wideCount) / Double(document.blocks.count) >= 0.60
     }
 
     public static func solve(document: RegionTranslationDocument, canvasSize: CGSize) -> [SolvedBlock] {
         guard canvasSize.width > 4, canvasSize.height > 4, !document.blocks.isEmpty else { return [] }
+        let cleanDocMode = isCleanDocumentPage(document, canvasSize: canvasSize)
         let baseFrames = document.blocks.map { block in
             clamped(block.box.rect(in: canvasSize), within: canvasSize)
         }
@@ -654,7 +1101,9 @@ public enum RegionLayoutSolver {
 
         // Compute each block's raw typographical size (preferring pixel ink-height when measured).
         let rawLineHeights = zip(document.blocks, baseFrames).map { block, rect in
-            rect.height / CGFloat(max(1, block.lines))
+            block.isVertical
+                ? rect.width / CGFloat(max(1, block.lines))
+                : rect.height / CGFloat(max(1, block.lines))
         }
         let rawSizes: [CGFloat] = zip(document.blocks, rawLineHeights).map { block, lineH in
             if let measured = block.fontPt, measured >= 8.5, measured <= 48.0 {
@@ -773,6 +1222,36 @@ public enum RegionLayoutSolver {
             }
         }
 
+        // Global body font locking on clean document pages so no single paragraph/formula shrinks unevenly.
+        if cleanDocMode {
+            var weightedBody: [CGFloat] = []
+            for idx in harmonizedBlocks.indices where harmonizedBlocks[idx].role == .body {
+                let rep = max(1, min(8, harmonizedBlocks[idx].source.count / 15))
+                for _ in 0..<rep { weightedBody.append(clusteredSizes[idx]) }
+            }
+            if !weightedBody.isEmpty {
+                weightedBody.sort()
+                let globalBodyPt = (weightedBody[weightedBody.count / 2] * 2).rounded() / 2.0
+                for idx in harmonizedBlocks.indices {
+                    let b = harmonizedBlocks[idx]
+                    if b.role == .body {
+                        clusteredSizes[idx] = globalBodyPt
+                    } else if b.role == .caption && (RegionBlockMerger.isFormulaOrFractionLine(b.source) || rawSizes[idx] >= globalBodyPt * 0.78) {
+                        harmonizedBlocks[idx].role = .body
+                        clusteredSizes[idx] = globalBodyPt
+                    } else if b.role == .heading {
+                        clusteredSizes[idx] = max(globalBodyPt + (b.weight == .bold ? 1.0 : 0.5), clusteredSizes[idx])
+                    }
+                }
+            }
+            return solveCleanDocumentReflow(
+                blocks: harmonizedBlocks,
+                baseFrames: baseFrames,
+                clusteredSizes: clusteredSizes,
+                canvasSize: canvasSize
+            )
+        }
+
         struct MutableSolve {
             var block: LayoutTextBlock
             var frame: CGRect
@@ -785,6 +1264,8 @@ public enum RegionLayoutSolver {
             var tracking: CGFloat
             var centerVertically: Bool
             var pillPad: CGFloat
+            var angleDeg: Double
+            var customEraseFrame: CGRect?
         }
 
         var working: [MutableSolve] = []
@@ -796,6 +1277,59 @@ public enum RegionLayoutSolver {
             let lineCount = max(1, block.lines)
             let floorPt: CGFloat = rawSizes[index] < 10.5 ? 7.5 : 10.0
             var fontSize = min(34, max(floorPt, clusteredSizes[index]))
+
+            let effectiveAngle = abs(block.angleDeg) > 4 ? block.angleDeg : (block.isVertical ? -90.0 : 0.0)
+            if abs(effectiveAngle) > 4 {
+                let trueW = CGFloat(block.orientedWidthPt ?? (block.isVertical ? Double(orig.height) : Double(orig.width)))
+                let trueH = CGFloat(block.orientedHeightPt ?? (block.isVertical ? Double(orig.width) : Double(orig.height)))
+                var oFont = block.fontPt.map { min(34.0, max(7.5, CGFloat($0))) } ?? min(fontSize, max(7.5, trueH * 0.72))
+                let textEm = max(1, estimatedEmLength(block.translation))
+                let isVert = abs(effectiveAngle) >= 75
+
+                let runLen: CGFloat
+                if isVert {
+                    let maxRun = max(trueW, canvasSize.height - 6)
+                    let maxRunFont = max(7.5, maxRun / (textEm * 1.08))
+                    oFont = min(oFont, maxRunFont)
+                    runLen = min(maxRun, max(trueW, ceil(textEm * oFont * 1.08) + 4))
+                } else {
+                    let maxRunW = max(trueW * 1.32, trueW + 18)
+                    let neededRunW = ceil(textEm * oFont * 1.05) + 4
+                    if neededRunW > maxRunW {
+                        oFont = max(7.0, oFont * (maxRunW / neededRunW))
+                    }
+                    runLen = max(trueW, min(maxRunW, ceil(textEm * oFont * 1.05) + 4))
+                }
+                let crossLen = max(trueH, ceil(oFont * (isVert ? 1.32 : 1.28)))
+                let frame = CGRect(
+                    x: orig.midX - runLen / 2,
+                    y: orig.midY - crossLen / 2,
+                    width: runLen,
+                    height: crossLen
+                )
+                let erase = CGRect(
+                    x: orig.midX - (trueW + 2) / 2,
+                    y: orig.midY - (trueH + 1.5) / 2,
+                    width: trueW + 2,
+                    height: trueH + 1.5
+                )
+                working.append(MutableSolve(
+                    block: block,
+                    frame: frame,
+                    minBoundX: frame.minX,
+                    maxBoundX: frame.maxX,
+                    minBoundY: frame.minY,
+                    maxBoundY: frame.maxY,
+                    fontSize: oFont,
+                    lineSpacing: 0,
+                    tracking: 0,
+                    centerVertically: true,
+                    pillPad: 2,
+                    angleDeg: effectiveAngle,
+                    customEraseFrame: erase
+                ))
+                continue
+            }
 
             let sameRowNeighbors = baseFrames.enumerated().compactMap { otherIndex, other -> CGRect? in
                 guard otherIndex != index else { return nil }
@@ -950,7 +1484,9 @@ public enum RegionLayoutSolver {
                 lineSpacing: lineSpacing,
                 tracking: tracking,
                 centerVertically: centerVertically,
-                pillPad: pillPad
+                pillPad: pillPad,
+                angleDeg: 0,
+                customEraseFrame: nil
             ))
         }
 
@@ -988,7 +1524,9 @@ public enum RegionLayoutSolver {
         // Strict post-solve 2D non-overlap pass for pairs whose original frames were disjoint
         // or only grazed by minor OCR bounding-box padding.
         for i in working.indices {
+            if abs(working[i].angleDeg) > 4 { continue }
             for j in working.indices where j > i {
+                if abs(working[j].angleDeg) > 4 { continue }
                 let origI = baseFrames[i], origJ = baseFrames[j]
                 let inter = origI.intersection(origJ)
                 let minorPadOverlap = !inter.isNull
@@ -1061,6 +1599,18 @@ public enum RegionLayoutSolver {
         // Build final solved blocks with obstacle-aware and sibling-safe erase patches.
         return working.indices.map { idx in
             let item = working[idx]
+            if abs(item.angleDeg) > 4, let customErase = item.customEraseFrame {
+                return SolvedBlock(
+                    block: item.block,
+                    frame: item.frame,
+                    eraseFrame: customErase,
+                    fontSize: item.fontSize,
+                    lineSpacing: item.lineSpacing,
+                    tracking: item.tracking,
+                    centerVertically: item.centerVertically,
+                    angleDeg: item.angleDeg
+                )
+            }
             let orig = baseFrames[idx]
             let clear = clearRects[idx]
 
@@ -1087,6 +1637,7 @@ public enum RegionLayoutSolver {
 
             // Never let one block's erase patch swallow another block's original glyphs.
             for otherIdx in baseFrames.indices where otherIdx != idx {
+                if abs(working[otherIdx].angleDeg) > 4 { continue }
                 let other = baseFrames[otherIdx]
                 guard !orig.intersects(other), erase.intersects(other) else { continue }
                 if orig.maxX <= other.minX {
@@ -1126,6 +1677,107 @@ public enum RegionLayoutSolver {
         }
     }
 
+    private static func solveCleanDocumentReflow(
+        blocks: [LayoutTextBlock],
+        baseFrames: [CGRect],
+        clusteredSizes: [CGFloat],
+        canvasSize: CGSize
+    ) -> [SolvedBlock] {
+        let order = blocks.indices.sorted {
+            if abs(baseFrames[$0].minY - baseFrames[$1].minY) > 2 {
+                return baseFrames[$0].minY < baseFrames[$1].minY
+            }
+            return baseFrames[$0].minX < baseFrames[$1].minX
+        }
+        let fullErase = CGRect(origin: .zero, size: canvasSize)
+
+        func layout(scale: CGFloat) -> (items: [(idx: Int, frame: CGRect, fontSize: CGFloat, lineSpacing: CGFloat)], maxY: CGFloat, minTotalH: CGFloat) {
+            var items: [(idx: Int, frame: CGRect, fontSize: CGFloat, lineSpacing: CGFloat)] = []
+            items.reserveCapacity(order.count)
+            var prevMaxY: CGFloat = 0
+            var prevRole: LayoutTextBlock.BlockRole?
+            var minTotalH: CGFloat = 6
+
+            for (pos, idx) in order.enumerated() {
+                let block = blocks[idx]
+                if block.box.w <= 150 && RegionBlockMerger.isFormulaOrFractionLine(block.source),
+                   pos > 0, RegionMathParser.containsFraction(blocks[order[pos - 1]].translation) {
+                    continue
+                }
+                let orig = baseFrames[idx]
+                let fontSize = max(8.5, (clusteredSizes[idx] * scale * 2).rounded() / 2.0)
+                let x = max(8.0, min(canvasSize.width - 40, orig.minX))
+                let w = max(32.0, min(canvasSize.width - x - 8.0, max(orig.width, canvasSize.width - x - 14.0)))
+                let lineSpacing: CGFloat = (block.role == .heading) ? 2.5 : max(3.0, fontSize * 0.28) * scale
+                let charsPerLine = max(4.0, (w - 4.0) / max(1.0, fontSize))
+                let estLines = max(1.0, ceil((estimatedEmLength(block.translation) * 1.04) / charsPerLine))
+                let fractionExtra = RegionMathParser.containsFraction(block.translation) ? (fontSize * 0.95) : 0
+                let neededH = ceil(estLines * fontSize * 1.24 + max(0, estLines - 1) * lineSpacing + fractionExtra) + 2.0
+
+                let paraGap: CGFloat = (pos == 0) ? 0 : ((prevRole == .heading) ? max(6.0, fontSize * 0.50) : max(4.5, fontSize * 0.38)) * scale
+                let y = (pos == 0) ? max(6.0, orig.minY) : max(orig.minY, prevMaxY + paraGap)
+                prevMaxY = y + neededH
+                minTotalH += (pos == 0 ? 0 : paraGap) + neededH
+                prevRole = block.role
+                items.append((idx, CGRect(x: x, y: y, width: w, height: neededH), fontSize, lineSpacing))
+            }
+            return (items, prevMaxY, minTotalH)
+        }
+
+        var pass = layout(scale: 1.0)
+        if pass.maxY > canvasSize.height - 6 {
+            // 1. First compact spare inter-paragraph whitespace toward tight paraGaps before shrinking font size.
+            var compacted: [(idx: Int, frame: CGRect, fontSize: CGFloat, lineSpacing: CGFloat)] = []
+            var cursorY: CGFloat = min(6.0, pass.items.first?.frame.minY ?? 6.0)
+            var prevRole: LayoutTextBlock.BlockRole?
+            for (pos, item) in pass.items.enumerated() {
+                let gap: CGFloat = (pos == 0) ? 0 : (prevRole == .heading ? max(5.0, item.fontSize * 0.42) : max(3.5, item.fontSize * 0.30))
+                let y = (pos == 0) ? cursorY : cursorY + gap
+                var f = item.frame
+                f.origin.y = y
+                compacted.append((item.idx, f, item.fontSize, item.lineSpacing))
+                cursorY = f.maxY
+                prevRole = blocks[item.idx].role
+            }
+            if cursorY <= canvasSize.height - 6 {
+                pass = (compacted, cursorY, pass.minTotalH)
+            } else {
+                // 2. Uniform proportional scale across all blocks so body font sizes stay 100% identical.
+                let ratio = max(0.76, (canvasSize.height - 10.0) / max(1.0, pass.minTotalH))
+                let scaled = layout(scale: ratio)
+                if scaled.maxY > canvasSize.height - 6 {
+                    var tight: [(idx: Int, frame: CGRect, fontSize: CGFloat, lineSpacing: CGFloat)] = []
+                    var cy: CGFloat = 4.0
+                    for (pos, item) in scaled.items.enumerated() {
+                        let y = (pos == 0) ? cy : cy + 3.0
+                        var f = item.frame
+                        f.origin.y = y
+                        tight.append((item.idx, f, item.fontSize, item.lineSpacing))
+                        cy = f.maxY
+                    }
+                    pass = (tight, cy, scaled.minTotalH)
+                } else {
+                    pass = scaled
+                }
+            }
+        }
+
+        var solvedByIdx = [Int: SolvedBlock](minimumCapacity: blocks.count)
+        for item in pass.items {
+            let block = blocks[item.idx]
+            solvedByIdx[item.idx] = SolvedBlock(
+                block: block,
+                frame: clamped(item.frame, within: canvasSize),
+                eraseFrame: fullErase,
+                fontSize: item.fontSize,
+                lineSpacing: item.lineSpacing,
+                tracking: 0,
+                centerVertically: false
+            )
+        }
+        return blocks.indices.compactMap { solvedByIdx[$0] }
+    }
+
     private static func clamped(_ rect: CGRect, within size: CGSize) -> CGRect {
         let minW: CGFloat = min(size.width, 6)
         let minH: CGFloat = min(size.height, 6)
@@ -1137,8 +1789,9 @@ public enum RegionLayoutSolver {
     }
 
     private static func estimatedEmLength(_ text: String) -> CGFloat {
+        let plain = LayoutTextBlock.plainCopyText(text)
         var total: CGFloat = 0
-        for scalar in text.unicodeScalars {
+        for scalar in plain.unicodeScalars {
             if scalar == "\n" { continue }
             if scalar.value >= 0x2E80 {
                 total += 1.0
