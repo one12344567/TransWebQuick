@@ -14,8 +14,9 @@ import PressTransCore
 }
 @MainActor final class AppDelegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
     var item:NSStatusItem!, panel:PanelController!, window:NSWindow?
-    var hotkey:EventHotKeyRef?, pointerHotkey:EventHotKeyRef?, eventHandler:EventHandlerRef?
+    var hotkey:EventHotKeyRef?, pointerHotkey:EventHotKeyRef?, regionHotkey:EventHotKeyRef?, eventHandler:EventHandlerRef?
     var captureTask:Task<Void,Never>?
+    let regionSelector=RegionSelectionController(), regionOverlay=RegionOverlayWindowController()
     let state=ApplicationState()
     var languageObserver:NSObjectProtocol?
     private var permissionTimer:Timer?
@@ -45,6 +46,7 @@ import PressTransCore
         item.button?.image=PressIcon.menuImage()
         let menu=NSMenu()
         let title=NSMenuItem(title:L("PressTrans · 按压翻译"),action:nil,keyEquivalent:""); title.isEnabled=false; menu.addItem(title)
+        add(menu,L("框选区域翻译  ⌘⇧S"),#selector(startRegionSelection)); add(menu,L("演示 1:1 框选浮窗"),#selector(previewRegionOverlay)); menu.addItem(.separator())
         add(menu,L("翻译选中文字  ⌥⇧T"),#selector(lookup)); add(menu,L("手动查询…"),#selector(manual)); menu.addItem(.separator())
         add(menu,L("预览原生浮窗"),#selector(preview)); add(menu,L("设置与使用指南…"),#selector(settings)); menu.addItem(.separator()); add(menu,L("退出 PressTrans"),#selector(quit))
         add(menu,L("隐藏菜单栏图标"),#selector(hideMenuBar))
@@ -55,12 +57,19 @@ import PressTransCore
             let owner=Unmanaged<AppDelegate>.fromOpaque(userData).takeUnretainedValue()
             var key=EventHotKeyID()
             GetEventParameter(event,EventParamName(kEventParamDirectObject),EventParamType(typeEventHotKeyID),nil,MemoryLayout<EventHotKeyID>.size,nil,&key)
-            let pointer=key.id==2
-            Task { @MainActor in if pointer {owner.performLookup(at:NSEvent.mouseLocation)} else {owner.lookup()} }; return noErr
+            Task { @MainActor in
+                switch key.id {
+                case 3: owner.startRegionSelection()
+                case 2: owner.performLookup(at:NSEvent.mouseLocation)
+                default: owner.lookup()
+                }
+            }; return noErr
         },1,&spec,Unmanaged.passUnretained(self).toOpaque(),&eventHandler)
         let status=RegisterEventHotKey(UInt32(kVK_ANSI_T),UInt32(optionKey|shiftKey),EventHotKeyID(signature:0x5054524e,id:1),GetApplicationEventTarget(),0,&hotkey)
         if status != noErr { panel.model.message=L("⌥⇧T 已被其他应用占用，请从菜单栏发起查询。") }
         RegisterEventHotKey(UInt32(kVK_ANSI_P),UInt32(optionKey|shiftKey),EventHotKeyID(signature:0x5054524e,id:2),GetApplicationEventTarget(),0,&pointerHotkey)
+        let regionStatus=RegisterEventHotKey(UInt32(kVK_ANSI_S),UInt32(cmdKey|shiftKey),EventHotKeyID(signature:0x5054524e,id:3),GetApplicationEventTarget(),0,&regionHotkey)
+        if regionStatus != noErr { state.captureStatus=L("⌘⇧S 已被其他应用占用，请从菜单栏发起框选翻译。") }
         languageObserver=NotificationCenter.default.addObserver(forName:.interfaceLanguageChanged,object:nil,queue:.main){[weak self] _ in
             Task { @MainActor in
                 func refresh(_ menu:NSMenu?) {for item in menu?.items ?? [] {item.title=L(item.title);refresh(item.submenu)}}
@@ -117,6 +126,21 @@ import PressTransCore
         }
     }
     @objc func preview() { captureTask?.cancel();panel.model.demo();panel.show() }
+    @objc func startRegionSelection() {
+        captureTask?.cancel()
+        panel.hide(); regionOverlay.hide()
+        if window?.isVisible == true { hideSettings() }
+        regionSelector.start(onComplete: { [weak self] rect in
+            guard let self else { return }
+            self.state.captureStatus = "框选 1:1 翻译 · \(Int(rect.width))×\(Int(rect.height))"
+            self.regionOverlay.presentCapture(appKitRect: rect)
+        }, onCancel: {})
+    }
+    @objc func previewRegionOverlay() {
+        captureTask?.cancel()
+        panel.hide(); regionSelector.cancel()
+        regionOverlay.presentMockDemo()
+    }
     @objc func settings() { showWindow(manual:false) }
     @objc func manual() { showWindow(manual:true) }
     func showWindow(manual:Bool) {
@@ -126,7 +150,7 @@ import PressTransCore
             window?.minSize=NSSize(width:660,height:450)
             window?.title="PressTrans";window?.isReleasedWhenClosed=false;window?.delegate=self;window?.center()
         }
-        window?.contentView=NSHostingView(rootView:SettingsView(appState:state,menuVisibility:{[weak self] visible in self?.setMenuVisible(visible)},manualMode:manual,changeMode:{[weak self] in self?.showWindow(manual:!manual)},preview:{[weak self] in self?.preview()},translate:{[weak self] text in
+        window?.contentView=NSHostingView(rootView:SettingsView(appState:state,menuVisibility:{[weak self] visible in self?.setMenuVisible(visible)},manualMode:manual,changeMode:{[weak self] in self?.showWindow(manual:!manual)},preview:{[weak self] in self?.preview()},regionPreview:{[weak self] in self?.startRegionSelection()},translate:{[weak self] text in
             guard let self,let context=ContextBuilder.make(selection:text,surrounding:nil,sourceApp:L("手动输入")) else{return}
             self.hideSettings();self.panel.model.show(context);self.panel.show()
         }))
@@ -183,5 +207,5 @@ import PressTransCore
     func applicationDidBecomeActive(_ notification:Notification) {state.refreshPermission()}
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool {settings();return true}
     @objc func quit() { NSApp.terminate(nil) }
-    func applicationWillTerminate(_ notification:Notification) { captureTask?.cancel();panel.model.cancel();stopPermissionMonitoring();state.setForce(false);if let hotkey{UnregisterEventHotKey(hotkey)};if let pointerHotkey{UnregisterEventHotKey(pointerHotkey)};if let eventHandler{RemoveEventHandler(eventHandler)} }
+    func applicationWillTerminate(_ notification:Notification) { captureTask?.cancel();regionSelector.cancel();regionOverlay.hide();panel.model.cancel();stopPermissionMonitoring();state.setForce(false);if let hotkey{UnregisterEventHotKey(hotkey)};if let pointerHotkey{UnregisterEventHotKey(pointerHotkey)};if let regionHotkey{UnregisterEventHotKey(regionHotkey)};if let eventHandler{RemoveEventHandler(eventHandler)} }
 }

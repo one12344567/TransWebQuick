@@ -18,10 +18,34 @@ enum ServiceProvider:String,CaseIterable {
     case .custom:""
     }}
 }
+enum RegionTranslationRoute:String,CaseIterable {
+    case ocrThenText="ocr_text", visionFirst="vision"
+    var title:String {switch self {
+    case .ocrThenText: "OCR + 纯文本（省成本）"
+    case .visionFirst: "多模态识图（1:1 版式）"
+    }}
+}
+
 enum ServicePreferences {
     static var provider:ServiceProvider {ServiceProvider(rawValue:UserDefaults.standard.string(forKey:"serviceProvider") ?? "") ?? .deepseek}
     static var baseURL:String {UserDefaults.standard.string(forKey:"serviceBaseURL") ?? ServiceProvider.deepseek.baseURL}
     static var model:String {UserDefaults.standard.string(forKey:"serviceModel") ?? ServiceProvider.deepseek.model}
+    static var regionRoute:RegionTranslationRoute {
+        get { RegionTranslationRoute(rawValue:UserDefaults.standard.string(forKey:"regionTranslationRoute") ?? "") ?? .ocrThenText }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey:"regionTranslationRoute") }
+    }
+    static var regionVisionFallback:Bool {
+        get { UserDefaults.standard.object(forKey:"regionVisionFallback") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey:"regionVisionFallback") }
+    }
+    static var regionVisionModel:String {
+        get { UserDefaults.standard.string(forKey:"regionVisionModel") ?? "" }
+        set { UserDefaults.standard.set(newValue.trimmingCharacters(in:.whitespacesAndNewlines), forKey:"regionVisionModel") }
+    }
+    static var effectiveVisionModel:String {
+        let custom = regionVisionModel.trimmingCharacters(in:.whitespacesAndNewlines)
+        return custom.isEmpty ? model : custom
+    }
     static func save(provider:ServiceProvider,baseURL:String,model:String,key:String)->Bool {
         guard let endpoint=ServiceEndpoint.completionURL(baseURL),!model.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else{return false}
         let cleaned=key.trimmingCharacters(in:.whitespacesAndNewlines)

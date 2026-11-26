@@ -29,8 +29,11 @@ private final class SettingsState:ObservableObject {
     @Published var provider=ServicePreferences.provider
     @Published var baseURL=ServicePreferences.baseURL
     @Published var model=ServicePreferences.model
+    @Published var regionRoute=ServicePreferences.regionRoute
+    @Published var regionVisionFallback=ServicePreferences.regionVisionFallback
+    @Published var regionVisionModel=ServicePreferences.regionVisionModel
     func prepareService() {
-        provider=ServicePreferences.provider;baseURL=ServicePreferences.baseURL;model=ServicePreferences.model;key="";status="";editService=true
+        provider=ServicePreferences.provider;baseURL=ServicePreferences.baseURL;model=ServicePreferences.model;regionVisionModel=ServicePreferences.regionVisionModel;key="";status="";editService=true
     }
 }
 private struct SidebarMaterial:NSViewRepresentable {
@@ -42,7 +45,7 @@ private struct SidebarMaterial:NSViewRepresentable {
 @MainActor struct SettingsView:View {
     @ObservedObject var appState:ApplicationState
     var menuVisibility:(Bool)->Void
-    var manualMode:Bool;var changeMode:()->Void;var preview:()->Void;var translate:(String)->Void
+    var manualMode:Bool;var changeMode:()->Void;var preview:()->Void;var regionPreview:()->Void;var translate:(String)->Void
     @StateObject private var state=SettingsState()
     // A is the default; appearance choices live in the dedicated visual settings page.
     @AppStorage("settingsStyle") private var style="glass"
@@ -121,7 +124,10 @@ private struct SidebarMaterial:NSViewRepresentable {
                 row {HStack {Text(L("查询选中文字"));Spacer();keycap("⌥ ⇧ T").padding(.leading,12).frame(width:200,alignment:.leading)}}
                 rule
                 row {HStack {Text(L("查询指针下的词"));Spacer();keycap("⌥ ⇧ P").padding(.leading,12).frame(width:200,alignment:.leading)}}
+                rule
+                row {HStack {Text(L("框选区域翻译"));Spacer();keycap("⌘ ⇧ S").padding(.leading,12).frame(width:200,alignment:.leading)}}
             }
+            note("框选翻译浮窗出现后，可直接按空格对照原图、按 Esc 关闭，拖动或点击图钉即可固定。")
             if !appState.trusted {
                 HStack {note("需要先修复辅助功能授权，系统查词保持原样。");Spacer();Button(L("开启…"),action:openAccessibility)}
             }
@@ -135,7 +141,7 @@ private struct SidebarMaterial:NSViewRepresentable {
                     note("关闭窗口后，PressTrans 会继续运行。可随时从应用程序中重新打开设置。")
                 }.padding(.top,12)
             }.font(.system(size:12)).foregroundStyle(.secondary)
-            HStack(spacing:18) {Button(L("手势演示")){state.gestureDemo=true};Button(L("手动查询…")){state.manual=true};Button(L("预览浮窗"),action:preview)}.buttonStyle(.link).font(.system(size:12))
+            HStack(spacing:18) {Button(L("手势演示")){state.gestureDemo=true};Button(L("手动查询…")){state.manual=true};Button(L("预览浮窗"),action:preview);Button(L("试一试框选翻译"),action:regionPreview)}.buttonStyle(.link).font(.system(size:12))
         }
     }
     private var translation:some View {
@@ -171,6 +177,22 @@ private struct SidebarMaterial:NSViewRepresentable {
                     Text(L("屏幕识字"));Spacer()
                     HStack {Toggle(L("屏幕识字"),isOn:$state.ocr).labelsHidden().toggleStyle(.switch).controlSize(.small).onChange(of:state.ocr){_,value in ScreenTextCapture.enabled=value;state.demoKind = .ocr};Spacer();demoButton(.ocr)}.padding(.leading,12).frame(width:200)
                 }}
+                rule
+                row {HStack {
+                    Text(L("框选翻译模式"));Spacer()
+                    GlassMenuPicker(title:L("框选翻译模式"),value:L(state.regionRoute.title),selection:$state.regionRoute) {
+                        ForEach(RegionTranslationRoute.allCases,id:\.rawValue){Text(L($0.title)).tag($0)}
+                    }.labelsHidden().frame(width:200).onChange(of:state.regionRoute){_,value in ServicePreferences.regionRoute=value}
+                }}
+                if state.regionRoute == .ocrThenText {
+                    rule
+                    row {HStack {
+                        Text(L("无文字时自动回退识图"));Spacer()
+                        Toggle(L("无文字时自动回退识图"),isOn:$state.regionVisionFallback).labelsHidden().toggleStyle(.switch).controlSize(.small)
+                            .onChange(of:state.regionVisionFallback){_,value in ServicePreferences.regionVisionFallback=value}
+                            .padding(.leading,12).frame(width:200,alignment:.leading)
+                    }}
+                }
             }
             if state.online && !state.configured {HStack {note("尚未配置在线服务");Spacer();Button(L("配置…")){state.prepareService()}}}
             if state.ocr && !CGPreflightScreenCaptureAccess() {HStack {note("需要屏幕录制权限");Spacer();Button(L("授权…")){state.permissions=true}}}
@@ -202,6 +224,7 @@ private struct SidebarMaterial:NSViewRepresentable {
                     .onChange(of:state.provider){_,value in state.baseURL=value.baseURL;state.model=value.model;state.key=""}
                 TextField("Base URL",text:$state.baseURL)
                 TextField(L("模型名称"),text:$state.model)
+                TextField(L("识图模型（可选）"),text:$state.regionVisionModel,prompt:Text(L("留空则沿用主模型")))
                 SecureField("API Key",text:$state.key,prompt:Text(L("留空保留当前地址的密钥")))
             }.textFieldStyle(.roundedBorder)
             note("开启智能释义后，所选文字和附近上下文会发送至你配置的服务。关闭后，离线查询完全在本机完成。")
@@ -209,7 +232,7 @@ private struct SidebarMaterial:NSViewRepresentable {
             if !state.status.isEmpty {note(state.status)}
             HStack {Spacer();Button(L("取消")){state.editService=false}.keyboardShortcut(.cancelAction);Button(L("保存")) {
                 let saved=ServicePreferences.save(provider:state.provider,baseURL:state.baseURL,model:state.model,key:state.key)
-                if saved {state.configured=Credentials.load() != nil;state.editService=false;state.key=""}
+                if saved {ServicePreferences.regionVisionModel=state.regionVisionModel;state.configured=Credentials.load() != nil;state.editService=false;state.key=""}
                 else {state.status=L("保存失败，请重试")}
             }.keyboardShortcut(.defaultAction)}
         }.padding(28).frame(width:470)
