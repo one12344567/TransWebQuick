@@ -4,8 +4,8 @@ use std::cell::RefCell;
 use std::num::NonZeroIsize;
 use std::rc::Rc;
 
-use presstrans_core::UsagePage;
-use presstrans_platform::AppPreferences;
+use presstrans_core::{Rect, UsagePage};
+use presstrans_platform::{cursor_position, monitor_for_point, AppPreferences};
 use raw_window_handle::{
     DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, RawDisplayHandle,
     RawWindowHandle, Win32WindowHandle, WindowHandle, WindowsDisplayHandle,
@@ -15,15 +15,48 @@ use windows::core::w;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{GetSysColorBrush, COLOR_WINDOW};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, GetClientRect, GetWindowLongPtrW,
-    RegisterClassExW, SetForegroundWindow, SetWindowLongPtrW, ShowWindow, CS_HREDRAW, CS_VREDRAW,
-    CW_USEDEFAULT, GWLP_USERDATA, MINMAXINFO, SW_SHOWNORMAL, WM_CLOSE, WM_DESTROY,
-    WM_GETMINMAXINFO, WM_SIZE, WNDCLASSEXW, WS_CLIPCHILDREN, WS_OVERLAPPEDWINDOW,
+    RegisterClassExW, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, ShowWindow,
+    CS_HREDRAW, CS_VREDRAW, GWLP_USERDATA, MINMAXINFO, SWP_NOACTIVATE, SWP_NOZORDER,
+    SW_SHOWNORMAL, WM_CLOSE, WM_DESTROY, WM_DPICHANGED, WM_GETMINMAXINFO, WM_SIZE, WNDCLASSEXW,
+    WS_CLIPCHILDREN, WS_OVERLAPPEDWINDOW,
 };
 use wry::{Rect as WryRect, WebView, WebViewBuilder};
 
 const HTML_CONTENT: &str = include_str!("ui.html");
+const LOGICAL_INIT_W: f64 = 880.0;
+const LOGICAL_INIT_H: f64 = 640.0;
+const LOGICAL_MIN_W: f64 = 680.0;
+const LOGICAL_MIN_H: f64 = 480.0;
+
+pub fn compute_initial_window_rect(work_area: Rect, scale: f64) -> (i32, i32, i32, i32) {
+    let s = scale.clamp(1.0, 4.0);
+    let max_w = (work_area.width * 0.90).max(400.0);
+    let max_h = (work_area.height * 0.90).max(320.0);
+    let w = (LOGICAL_INIT_W * s).round().min(max_w).max(1.0);
+    let h = (LOGICAL_INIT_H * s).round().min(max_h).max(1.0);
+    let x = (work_area.min_x() + (work_area.width - w) * 0.5).round() as i32;
+    let y = (work_area.min_y() + (work_area.height - h) * 0.5).round() as i32;
+    (x, y, w as i32, h as i32)
+}
+
+unsafe fn sync_webview_bounds(hwnd: HWND, webview: &WebView) {
+    let mut rc = RECT::default();
+    if GetClientRect(hwnd, &mut rc).is_ok() {
+        let _ = webview.set_bounds(WryRect {
+            position: wry::dpi::Position::Physical((0, 0).into()),
+            size: wry::dpi::Size::Physical(
+                (
+                    (rc.right - rc.left).max(1) as u32,
+                    (rc.bottom - rc.top).max(1) as u32,
+                )
+                    .into(),
+            ),
+        });
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SettingsSnapshot {
@@ -184,6 +217,9 @@ impl SettingsWindow {
             return Ok(());
         }
 
+        let mon = monitor_for_point(cursor_position());
+        let (win_x, win_y, win_w, win_h) = compute_initial_window_rect(mon.work_area, mon.scale);
+
         let hwnd = unsafe {
             let hinstance = GetModuleHandleW(None).map_err(|e| e.to_string())?;
             let class_name = w!("PressTransSettings");
@@ -203,10 +239,10 @@ impl SettingsWindow {
                 class_name,
                 w!("PressTrans"),
                 WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
-                CW_USEDEFAULT,
-                CW_USEDEFAULT,
-                760,
-                540,
+                win_x,
+                win_y,
+                win_w,
+                win_h,
                 None,
                 None,
                 hinstance,
@@ -257,6 +293,9 @@ impl SettingsWindow {
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, raw);
             let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
             let _ = SetForegroundWindow(hwnd);
+            if let Some(ref wv) = self.inner.borrow().webview {
+                sync_webview_bounds(hwnd, wv);
+            }
         }
         Ok(())
     }
@@ -318,25 +357,31 @@ unsafe extern "system" fn settings_wnd_proc(
     match msg {
         WM_GETMINMAXINFO => {
             let mmi = &mut *(lparam.0 as *mut MINMAXINFO);
-            mmi.ptMinTrackSize.x = 660;
-            mmi.ptMinTrackSize.y = 450;
+            let dpi = GetDpiForWindow(hwnd);
+            let scale = if dpi > 0 { dpi as f64 / 96.0 } else { 1.0 };
+            mmi.ptMinTrackSize.x = (LOGICAL_MIN_W * scale).round() as i32;
+            mmi.ptMinTrackSize.y = (LOGICAL_MIN_H * scale).round() as i32;
             LRESULT(0)
         }
         WM_SIZE => {
-            let mut rc = RECT::default();
-            if GetClientRect(hwnd, &mut rc).is_ok() {
-                if let Some(ref wv) = _keep.borrow().webview {
-                    let _ = wv.set_bounds(WryRect {
-                        position: wry::dpi::Position::Physical((0, 0).into()),
-                        size: wry::dpi::Size::Physical(
-                            (
-                                (rc.right - rc.left).max(1) as u32,
-                                (rc.bottom - rc.top).max(1) as u32,
-                            )
-                                .into(),
-                        ),
-                    });
-                }
+            if let Some(ref wv) = _keep.borrow().webview {
+                sync_webview_bounds(hwnd, wv);
+            }
+            LRESULT(0)
+        }
+        WM_DPICHANGED => {
+            let suggested = &*(lparam.0 as *const RECT);
+            let _ = SetWindowPos(
+                hwnd,
+                None,
+                suggested.left,
+                suggested.top,
+                suggested.right - suggested.left,
+                suggested.bottom - suggested.top,
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            );
+            if let Some(ref wv) = _keep.borrow().webview {
+                sync_webview_bounds(hwnd, wv);
             }
             LRESULT(0)
         }
@@ -379,5 +424,21 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(save_cmd, SettingsCommand::SaveService { .. }));
+    }
+
+    #[test]
+    fn initial_window_rect_scales_by_dpi_and_clamps() {
+        let fhd = Rect::new(0.0, 0.0, 1920.0, 1040.0);
+        assert_eq!(compute_initial_window_rect(fhd, 1.0), (520, 200, 880, 640));
+
+        let qhd_scaled = Rect::new(0.0, 0.0, 2560.0, 1400.0);
+        assert_eq!(
+            compute_initial_window_rect(qhd_scaled, 1.5),
+            (620, 220, 1320, 960)
+        );
+
+        // On smaller displays at 200% scale, dimensions clamp to 90% of work_area cleanly.
+        let (_, _, w2, h2) = compute_initial_window_rect(fhd, 2.0);
+        assert_eq!((w2, h2), (1728, 936));
     }
 }
