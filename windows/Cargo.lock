@@ -565,6 +565,7 @@ dependencies = [
  "presstrans-render",
  "reqwest",
  "serde_json",
+ "thiserror",
  "tokio",
  "tokio-util",
  "windows",
@@ -602,6 +603,7 @@ name = "presstrans-render"
 version = "3.0.0"
 dependencies = [
  "presstrans-core",
+ "presstrans-platform",
  "thiserror",
  "windows",
 ]

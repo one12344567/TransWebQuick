@@ -5,5 +5,13 @@ version.workspace = true
 license.workspace = true
 
 [dependencies]
+futures-util.workspace = true
 presstrans-core = { path = "../presstrans-core" }
+presstrans-platform = { path = "../presstrans-platform" }
+presstrans-render = { path = "../presstrans-render" }
+reqwest.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
 tokio.workspace = true
+tokio-util.workspace = true
+windows.workspace = true
