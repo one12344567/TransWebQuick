@@ -9,7 +9,7 @@ use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use presstrans_core::{
     CapturedContext, ContextBuilder, GlyphHighlight, HighlightGeometry, LookupEngine, LookupUpdate,
@@ -20,20 +20,22 @@ use presstrans_platform::{
     monitor_for_point, monitor_for_rect, recognize_word_at_point, reduce_motion_enabled,
     register_default_hotkeys, set_trigger_mode, start_dismissal_hooks, stop_dismissal_hooks,
     stop_trigger_hook, system_dark_mode, unregister_all, AppPreferences, CaptureFailure,
-    Credentials, TrayIcon, TrayMenuItem, UiaCaptureService, CMD_HIDE_TRAY, CMD_LOOKUP_SELECTION,
-    CMD_MANUAL_LOOKUP, CMD_PREVIEW_POPUP, CMD_QUIT, CMD_REGION_DEMO, CMD_REGION_TRANSLATE,
-    CMD_SETTINGS, HOTKEY_POINTER, HOTKEY_REGION, HOTKEY_SELECTION, WM_APP_DISMISS_POPUP,
-    WM_APP_TRAY, WM_APP_TRIGGER_LOOKUP,
+    Credentials, ServiceProvider, TrayIcon, TrayMenuItem, UiaCaptureService, CMD_HIDE_TRAY,
+    CMD_LOOKUP_SELECTION, CMD_MANUAL_LOOKUP, CMD_PREVIEW_POPUP, CMD_QUIT, CMD_REGION_DEMO,
+    CMD_REGION_TRANSLATE, CMD_SETTINGS, HOTKEY_POINTER, HOTKEY_REGION, HOTKEY_SELECTION,
+    WM_APP_DISMISS_POPUP, WM_APP_TRAY, WM_APP_TRIGGER_LOOKUP,
 };
 use presstrans_render::{
     D2DResources, LookupAction, LookupAppearanceConfig, LookupPanelWindow, RegionOverlayAction,
     WordHighlightWindow,
 };
+use presstrans_settings_ui::{SettingsCommand, SettingsSnapshot, SettingsWindow, UsagePagePayload};
 use tokio_util::sync::CancellationToken;
 use windows::core::w;
 use windows::Win32::Foundation::{
     GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, WPARAM,
 };
+use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -65,6 +67,8 @@ enum UiEvent {
     RegionSelectDone(Option<Rect>),
     RegionAction(RegionOverlayAction),
     Region(RegionEvent),
+    SettingsCmd(SettingsCommand),
+    RunCaptureTest,
 }
 
 #[derive(Clone, Copy)]
@@ -81,9 +85,11 @@ struct AppCoordinator {
     panel: LookupPanelWindow,
     highlight: WordHighlightWindow,
     region: RegionCoordinator,
+    settings: SettingsWindow,
     uia: UiaCaptureService,
     tray: TrayIcon,
     prefs: AppPreferences,
+    capture_status: String,
     dictionary: Option<Arc<OfflineDictionary>>,
     ledger: Option<Arc<UsageLedger>>,
 
@@ -214,6 +220,30 @@ impl AppCoordinator {
         start_dismissal_hooks(self.coord_hwnd, self.region.overlay.hwnd());
     }
 
+    fn settings_snapshot(&self, open_manual: bool) -> SettingsSnapshot {
+        let effective_locale = match resolve_locale(&self.prefs.interface_language) {
+            UiLocale::En => "en",
+            UiLocale::ZhHant => "zh-Hant",
+            UiLocale::ZhHans => "zh-Hans",
+        }
+        .to_string();
+        let configured = Credentials::load(&self.prefs.base_url)
+            .map(|k| !k.trim().is_empty())
+            .unwrap_or(false);
+        SettingsSnapshot {
+            prefs: self.prefs.clone(),
+            configured,
+            effective_locale,
+            open_manual,
+            capture_status: self.capture_status.clone(),
+        }
+    }
+
+    fn open_settings(&self, open_manual: bool) {
+        let snap = self.settings_snapshot(open_manual);
+        let _ = self.settings.open(&snap);
+    }
+
     fn handle_menu_command(&mut self, cmd: u32) {
         match cmd {
             CMD_REGION_TRANSLATE => self.start_region_selection(),
@@ -228,10 +258,8 @@ impl AppCoordinator {
             CMD_QUIT => unsafe {
                 PostQuitMessage(0);
             },
-            // M4 will replace CMD_MANUAL_LOOKUP and CMD_SETTINGS with the interactive Settings WebView.
-            CMD_MANUAL_LOOKUP | CMD_SETTINGS => {
-                self.show_demo_popup();
-            }
+            CMD_MANUAL_LOOKUP => self.open_settings(true),
+            CMD_SETTINGS => self.open_settings(false),
             _ => {}
         }
     }
@@ -662,12 +690,147 @@ impl AppCoordinator {
                 UiEvent::Region(region_ev) => {
                     self.region.apply_event(region_ev);
                 }
+                UiEvent::SettingsCmd(cmd) => {
+                    self.handle_settings_command(cmd);
+                }
+                UiEvent::RunCaptureTest => {
+                    self.run_capture_test_now();
+                }
             }
         }
 
         if changed {
             self.panel.sync_layout(animate);
         }
+    }
+
+    fn handle_settings_command(&mut self, cmd: SettingsCommand) {
+        match cmd {
+            SettingsCommand::UpdatePrefs { mut prefs } => {
+                prefs.popup_font_size = prefs.popup_font_size.clamp(16.0, 24.0);
+                prefs.popup_opacity = prefs.popup_opacity.clamp(0.80, 1.0);
+                let tray_changed = prefs.tray_icon_visible != self.prefs.tray_icon_visible;
+                let trigger_changed = prefs.trigger_mode != self.prefs.trigger_mode;
+                self.prefs = prefs;
+                let _ = self.prefs.save();
+                if tray_changed {
+                    self.tray
+                        .set_visible(self.prefs.tray_icon_visible, "PressTrans");
+                }
+                if trigger_changed {
+                    set_trigger_mode(self.coord_hwnd, self.prefs.trigger_mode);
+                }
+                self.panel.set_appearance(self.appearance_config());
+                if self.settings.is_open() {
+                    self.settings.push_state(&self.settings_snapshot(false));
+                }
+            }
+            SettingsCommand::SaveService {
+                provider,
+                base_url,
+                model,
+                region_vision_model,
+                api_key,
+            } => {
+                self.prefs.provider = match provider.as_str() {
+                    "OpenAI" => ServiceProvider::OpenAI,
+                    "Alibaba Cloud" => ServiceProvider::Bailian,
+                    "Moonshot / Kimi" => ServiceProvider::Moonshot,
+                    "Custom" => ServiceProvider::Custom,
+                    _ => ServiceProvider::DeepSeek,
+                };
+                self.prefs.base_url = base_url;
+                self.prefs.model = model;
+                self.prefs.region_vision_model = region_vision_model;
+                let _ = self.prefs.save();
+                if !api_key.trim().is_empty() {
+                    let _ = Credentials::save(api_key.trim(), &self.prefs.base_url);
+                }
+                if self.settings.is_open() {
+                    self.settings.push_state(&self.settings_snapshot(false));
+                }
+            }
+            SettingsCommand::ManualLookup { text } => {
+                if let Some(ctx) = ContextBuilder::make(&text, None, "PressTrans") {
+                    let cursor = cursor_position();
+                    let mon = monitor_for_point(cursor);
+                    self.begin_lookup(
+                        ctx,
+                        None,
+                        mon.work_area,
+                        cursor,
+                        Vec::new(),
+                        mon.scale,
+                        None,
+                    );
+                }
+            }
+            SettingsCommand::LoadUsage { offset } => {
+                let now_secs = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|d| d.as_secs_f64())
+                    .unwrap_or(0.0);
+                let day_start = now_secs - (now_secs % 86_400.0);
+                if let Some(ref db) = self.ledger {
+                    if let Ok(page) = db.page(offset, 50, day_start) {
+                        self.settings.push_usage(&UsagePagePayload::from(&page));
+                    }
+                }
+            }
+            SettingsCommand::PreviewPopup => self.show_demo_popup(),
+            SettingsCommand::RegionDemo => self.show_region_demo(),
+            SettingsCommand::CaptureTest => {
+                self.capture_status = "5 秒后检测光标下取词，请将鼠标悬停在其他应用文字上…".to_string();
+                self.settings.push_capture_status(&self.capture_status);
+                let hwnd_raw = self.coord_hwnd.0 as isize;
+                let queue = Arc::clone(&self.events);
+                self.runtime.spawn(async move {
+                    tokio::time::sleep(Duration::from_secs(5)).await;
+                    Self::post_event(hwnd_raw, &queue, UiEvent::RunCaptureTest);
+                });
+            }
+        }
+    }
+
+    fn run_capture_test_now(&mut self) {
+        let pt = cursor_position();
+        let status = match foreground_app() {
+            Some(fg) => {
+                match self
+                    .uia
+                    .capture(fg.pid, &fg.name, Some(pt), Duration::from_millis(350))
+                {
+                    Ok(cap) => format!(
+                        "UIA 成功 ({})：\"{}\"",
+                        fg.name,
+                        cap.context.selection.chars().take(40).collect::<String>()
+                    ),
+                    Err(CaptureFailure::Unsupported) if self.prefs.screen_ocr_fallback => {
+                        let mon = monitor_for_point(pt);
+                        let crop_rect = Rect::new(
+                            (pt.x - 210.0 * mon.scale).floor(),
+                            (pt.y - 60.0 * mon.scale).floor(),
+                            (420.0 * mon.scale).round(),
+                            (120.0 * mon.scale).round(),
+                        );
+                        if let Some(img) = capture_rect(crop_rect) {
+                            if let Some((word, _, _)) = recognize_word_at_point(&img, crop_rect, pt)
+                            {
+                                format!("WinRT OCR 成功 ({})：\"{}\"", fg.name, word)
+                            } else {
+                                format!("UIA 不支持 ({})，WinRT OCR 未检测到词", fg.name)
+                            }
+                        } else {
+                            format!("UIA 不支持 ({})，屏幕截图失败", fg.name)
+                        }
+                    }
+                    Err(err) => format!("检测结束 ({})：{err}", fg.name),
+                }
+            }
+            None => "未检测到前台窗口".to_string(),
+        };
+        self.capture_status = status.clone();
+        self.settings.push_capture_status(&status);
     }
 
     fn handle_panel_action(&mut self, action: LookupAction) {
@@ -824,6 +987,9 @@ unsafe extern "system" fn coord_wnd_proc(
 
 fn main() {
     enable_per_monitor_v2_dpi();
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+    }
 
     let _mutex = unsafe { CreateMutexW(None, false, w!("Local\\PressTransWindowsSingleInstance")) };
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
@@ -834,6 +1000,7 @@ fn main() {
     let panel = LookupPanelWindow::new(Rc::clone(&d2d)).expect("create lookup panel");
     let highlight = WordHighlightWindow::new().expect("create highlight overlay");
     let region = RegionCoordinator::new(Rc::clone(&d2d)).expect("create region coordinator");
+    let settings = SettingsWindow::new();
 
     let coord_hwnd = unsafe {
         let hinstance = GetModuleHandleW(None).expect("module handle");
@@ -887,9 +1054,11 @@ fn main() {
         panel,
         highlight,
         region,
+        settings,
         uia: UiaCaptureService::new(),
         tray,
         prefs,
+        capture_status: String::new(),
         dictionary,
         ledger,
         session_id: 0,
@@ -914,6 +1083,12 @@ fn main() {
         AppCoordinator::post_event(hwnd_for_region, &queue_for_region, UiEvent::RegionAction(action));
     });
 
+    let hwnd_for_settings = coord_hwnd.0 as isize;
+    let queue_for_settings = Arc::clone(&coord.borrow().events);
+    coord.borrow().settings.set_command_handler(move |cmd| {
+        AppCoordinator::post_event(hwnd_for_settings, &queue_for_settings, UiEvent::SettingsCmd(cmd));
+    });
+
     unsafe {
         let raw = Rc::into_raw(Rc::clone(&coord)) as isize;
         SetWindowLongPtrW(coord_hwnd, GWLP_USERDATA, raw);
@@ -924,6 +1099,8 @@ fn main() {
         coord.borrow_mut().show_region_demo();
     } else if args.iter().any(|a| a == "--demo") {
         coord.borrow_mut().show_demo_popup();
+    } else if args.iter().any(|a| a == "--settings") {
+        coord.borrow().open_settings(false);
     }
 
     unsafe {

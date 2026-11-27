@@ -9,6 +9,7 @@ futures-util.workspace = true
 presstrans-core = { path = "../presstrans-core" }
 presstrans-platform = { path = "../presstrans-platform" }
 presstrans-render = { path = "../presstrans-render" }
+presstrans-settings-ui = { path = "../presstrans-settings-ui" }
 reqwest.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

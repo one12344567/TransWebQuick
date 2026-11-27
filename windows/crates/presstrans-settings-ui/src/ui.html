@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>PressTrans</title>
+<style>
+:root {
+  --bg: #f5f5f7;
+  --surface: rgba(255,255,255,0.82);
+  --sidebar: rgba(242,242,247,0.88);
+  --border: rgba(0,0,0,0.08);
+  --fg: #18181b;
+  --muted: #6b7280;
+  --subtle: #9ca3af;
+  --accent: #2563eb;
+  --accent-soft: rgba(37,99,235,0.12);
+  --input-bg: #ffffff;
+  --demo-bg: rgba(0,0,0,0.025);
+  --divider: rgba(0,0,0,0.08);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #18181b;
+    --surface: rgba(39,39,42,0.85);
+    --sidebar: rgba(28,28,32,0.92);
+    --border: rgba(255,255,255,0.10);
+    --fg: #f4f4f5;
+    --muted: #a1a1aa;
+    --subtle: #71717a;
+    --accent: #3b82f6;
+    --accent-soft: rgba(59,130,246,0.18);
+    --input-bg: #27272a;
+    --demo-bg: rgba(255,255,255,0.035);
+    --divider: rgba(255,255,255,0.08);
+  }
+}
+* { box-sizing: border-box; font-family: "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif; }
+html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--fg); overflow: hidden; user-select: none; }
+.shell { display: flex; height: 100vh; width: 100vw; }
+.shell.paper { flex-direction: column; background: var(--input-bg); }
+.sidebar { width: 154px; flex-shrink: 0; background: var(--sidebar); border-right: 1px solid var(--border); padding: 20px 10px; display: flex; flex-direction: column; gap: 4px; }
+.shell.paper .sidebar { display: none; }
+.nav-btn { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 12px; border-radius: 7px; border: 0; background: transparent; color: var(--fg); font-size: 13px; text-align: left; cursor: pointer; }
+.nav-btn:hover { background: rgba(128,128,128,0.08); }
+.nav-btn.active { background: rgba(128,128,128,0.13); font-weight: 600; }
+.main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.topbar { padding: 20px 28px 14px; display: flex; align-items: center; gap: 22px; flex-shrink: 0; }
+.shell.paper .topbar { border-bottom: 1px solid var(--divider); padding-bottom: 0; }
+.title { font-size: 22px; font-weight: 600; margin: 0; }
+.paper-tabs { display: none; gap: 22px; }
+.shell.paper .title { display: none; }
+.shell.paper .paper-tabs { display: flex; }
+.paper-tab { border: 0; background: transparent; color: var(--muted); font-size: 14px; padding: 10px 0; cursor: pointer; border-bottom: 2px solid transparent; }
+.paper-tab.active { color: var(--fg); font-weight: 600; border-bottom-color: var(--fg); }
+.scroll { flex: 1; overflow-y: auto; padding: 8px 28px 28px; }
+.container { max-width: 580px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 3px 16px; }
+.shell.paper .card { background: transparent; border: 0; padding: 0; }
+.row { display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 7px 0; gap: 16px; font-size: 13px; }
+.row + .row { border-top: 1px solid var(--divider); }
+.ctrl { width: 208px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
+select, input[type=text], input[type=password] {
+  width: 100%; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--input-bg); color: var(--fg); font-size: 12.5px; outline: none;
+}
+select:focus, input:focus, textarea:focus { border-color: var(--accent); }
+.note { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 0; user-select: text; }
+.keycap { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); padding: 2px 7px; border-radius: 5px; border: 1px solid var(--border); background: var(--demo-bg); }
+button.btn { padding: 5px 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--input-bg); color: var(--fg); font-size: 12px; cursor: pointer; }
+button.btn:hover { filter: brightness(0.97); }
+button.btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+button.link { border: 0; background: transparent; color: var(--accent); font-size: 12px; padding: 0; cursor: pointer; }
+button.link:hover { text-decoration: underline; }
+button.icon-btn { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 14px; padding: 2px 6px; border-radius: 5px; }
+button.icon-btn:hover { background: var(--demo-bg); color: var(--fg); }
+.switch { position: relative; display: inline-block; width: 34px; height: 19px; flex-shrink: 0; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.slider { position: absolute; inset: 0; background: rgba(128,128,128,0.35); border-radius: 999px; transition: 0.16s; cursor: pointer; }
+.slider:before { content: ""; position: absolute; height: 15px; width: 15px; left: 2px; bottom: 2px; background: #fff; border-radius: 50%; transition: 0.16s; }
+.switch input:checked + .slider { background: var(--accent); }
+.switch input:checked + .slider:before { transform: translateX(15px); }
+details { font-size: 12px; color: var(--muted); }
+details summary { cursor: pointer; font-weight: 500; padding: 4px 0; }
+.demo-box { padding: 14px; border-radius: 10px; background: var(--demo-bg); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+.demo-head { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
+.demo-stage { display: flex; align-items: center; gap: 16px; min-height: 66px; }
+.demo-sample, .demo-result { flex: 1; padding: 8px 10px; border-radius: 8px; font-size: 13px; transition: all 0.25s ease; }
+.demo-result.ready { background: var(--surface); border: 1px solid var(--border); }
+.hl-word { padding: 1px 4px; border-radius: 4px; transition: background 0.25s; }
+.hl-word.lit { background: rgba(250,204,21,0.38); }
+.preview-card { padding: 16px; border-radius: 14px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; transition: all 0.18s; }
+.metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.metric-val { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.usage-item { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.usage-head { display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-size: 12px; }
+.usage-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; font-size: 11px; padding-top: 6px; border-top: 1px solid var(--divider); }
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.38); display: none; align-items: center; justify-content: center; z-index: 99; }
+.modal-backdrop.open { display: flex; }
+.modal { width: 440px; max-width: calc(100vw - 32px); background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 20px 48px rgba(0,0,0,0.28); }
+.modal h3 { margin: 0; font-size: 18px; }
+.form-row { display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
+textarea { width: 100%; height: 136px; resize: vertical; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--input-bg); color: var(--fg); font-size: 14px; outline: none; }
+.links-row { display: flex; flex-wrap: wrap; gap: 18px; }
+.footer-row { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="shell" class="shell">
+  <aside class="sidebar">
+    <button class="nav-btn" data-tab="general" id="nav-general"></button>
+    <button class="nav-btn active" data-tab="translation" id="nav-translation"></button>
+    <button class="nav-btn" data-tab="service" id="nav-service"></button>
+    <button class="nav-btn" data-tab="appearance" id="nav-appearance"></button>
+    <button class="nav-btn" data-tab="usage" id="nav-usage"></button>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <h1 id="page-title" class="title"></h1>
+      <div class="paper-tabs">
+        <button class="paper-tab" data-tab="general" id="ptab-general"></button>
+        <button class="paper-tab active" data-tab="translation" id="ptab-translation"></button>
+        <button class="paper-tab" data-tab="service" id="ptab-service"></button>
+        <button class="paper-tab" data-tab="appearance" id="ptab-appearance"></button>
+        <button class="paper-tab" data-tab="usage" id="ptab-usage"></button>
+      </div>
+    </header>
+    <div class="scroll"><div id="content" class="container"></div></div>
+  </main>
+</div>
+
+<!-- Service Provider Modal -->
+<div id="modal-service" class="modal-backdrop">
+  <div class="modal">
+    <h3 id="ms-title"></h3>
+    <div class="form-row"><label id="ms-prov-lbl"></label>
+      <select id="ms-provider">
+        <option value="DeepSeek">DeepSeek</option>
+        <option value="OpenAI">OpenAI</option>
+        <option value="Alibaba Cloud">Alibaba Cloud</option>
+        <option value="Moonshot / Kimi">Moonshot / Kimi</option>
+        <option value="Custom">Custom</option>
+      </select>
+    </div>
+    <div class="form-row"><label>Base URL</label><input id="ms-url" type="text" /></div>
+    <div class="form-row"><label id="ms-model-lbl"></label><input id="ms-model" type="text" /></div>
+    <div class="form-row"><label id="ms-vmodel-lbl"></label><input id="ms-vmodel" type="text" /></div>
+    <div class="form-row"><label>API Key</label><input id="ms-key" type="password" /></div>
+    <p id="ms-note" class="note"></p>
+    <p id="ms-err" class="note" style="color:#ef4444;display:none;"></p>
+    <div style="display:flex;justify-content:flex-end;gap:10px;">
+      <button class="btn" id="ms-cancel"></button>
+      <button class="btn primary" id="ms-save"></button>
+    </div>
+  </div>
+</div>
+
+<!-- Manual Lookup Modal -->
+<div id="modal-manual" class="modal-backdrop">
+  <div class="modal">
+    <h3 id="mm-title"></h3>
+    <textarea id="mm-input"></textarea>
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <span id="mm-count" class="note">0 / 1000</span>
+      <div style="display:flex;gap:10px;">
+        <button class="btn" id="mm-cancel"></button>
+        <button class="btn primary" id="mm-submit"></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Permissions / Privacy Modal -->
+<div id="modal-privacy" class="modal-backdrop">
+  <div class="modal">
+    <h3 id="mp-title"></h3>
+    <p id="mp-body1" class="note"></p>
+    <p id="mp-body2" class="note"></p>
+    <p id="mp-body3" class="note"></p>
+    <div style="display:flex;justify-content:flex-end;">
+      <button class="btn primary" id="mp-done"></button>
+    </div>
+  </div>
+</div>
+
+<!-- Gesture Demo Modal -->
+<div id="modal-gesture" class="modal-backdrop">
+  <div class="modal">
+    <h3 id="mg-title"></h3>
+    <div id="mg-demo" class="demo-box"></div>
+    <div style="display:flex;justify-content:flex-end;">
+      <button class="btn primary" id="mg-done"></button>
+    </div>
+  </div>
+</div>
+
+<script>
+const LANG_OPTIONS = [
+  ["Chinese (Simplified)", "简体中文", "Simplified Chinese"],
+  ["Chinese (Traditional)", "繁體中文", "Traditional Chinese"],
+  ["English", "英语", "English"],
+  ["Japanese", "日语", "Japanese"],
+  ["Korean", "韩语", "Korean"],
+  ["French", "法语", "French"],
+  ["German", "德语", "German"],
+  ["Spanish", "西班牙语", "Spanish"],
+  ["Portuguese", "葡萄牙语", "Portuguese"],
+  ["Italian", "意大利语", "Italian"],
+  ["Russian", "俄语", "Russian"],
+  ["Arabic", "阿拉伯语", "Arabic"],
+  ["Thai", "泰语", "Thai"],
+  ["Vietnamese", "越南语", "Vietnamese"]
+];
+const PROVIDERS = {
+  "DeepSeek": { url: "https://api.deepseek.com", model: "deepseek-flash" },
+  "OpenAI": { url: "https://api.openai.com/v1", model: "gpt-4.1-mini" },
+  "Alibaba Cloud": { url: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-plus" },
+  "Moonshot / Kimi": { url: "https://api.moonshot.cn/v1", model: "kimi-k3.1-pro" },
+  "Custom": { url: "", model: "" }
+};
+
+let S = {
+  tab: "translation",
+  prefs: {
+    interface_language: "system", tray_icon_visible: true, trigger_mode: "middle_click",
+    screen_ocr_fallback: false, precise_highlight_enabled: true, online_enabled: false,
+    target_language: "Chinese (Simplified)", explanation_language: "Chinese (Simplified)",
+    same_language_translate: false, alternate_language: "English",
+    provider: "DeepSeek", base_url: "https://api.deepseek.com", model: "deepseek-flash",
+    region_route: "ocr_text", region_vision_fallback: true, region_vision_model: "",
+    settings_style: "glass", popup_style: "glass", popup_font: "system",
+    popup_font_size: 20, popup_ink: "automatic", popup_opacity: 0.92
+  },
+  configured: false,
+  capture_status: "",
+  effective_locale: "zh-Hans",
+  demo_kind: "online",
+  demo_phase: 0,
+  demo_timer: null,
+  usage: { records: [], count: 0, total: 0, today: 0, unknown: 0, bytes: 0 },
+  usage_offset: 0,
+  usage_expanded: null
+};
+
+function isEn() {
+  if (S.prefs.interface_language === "en") return true;
+  if (S.prefs.interface_language === "zh-Hans" || S.prefs.interface_language === "zh-Hant") return false;
+  return S.effective_locale === "en";
+}
+function L(zh, en) { return isEn() ? en : zh; }
+function send(obj) {
+  if (window.ipc && window.ipc.postMessage) {
+    window.ipc.postMessage(JSON.stringify(obj));
+  }
+}
+function savePrefs(patch) {
+  Object.assign(S.prefs, patch);
+  send({ type: "update_prefs", prefs: S.prefs });
+  render();
+}
+function runDemo(kind) {
+  S.demo_kind = kind;
+  S.demo_phase = 0;
+  clearTimeout(S.demo_timer);
+  render();
+  S.demo_timer = setTimeout(() => {
+    S.demo_phase = 1;
+    renderDemoOnly();
+    S.demo_timer = setTimeout(() => {
+      S.demo_phase = 2;
+      renderDemoOnly();
+    }, 850);
+  }, 550);
+}
+function demoHTML(kind, enabled) {
+  const fin = S.demo_phase >= 2;
+  const p = S.demo_phase;
+  const title = kind === "online" ? L("在线释义","Online Lookup") : kind === "ocr" ? L("屏幕识字","Screen OCR") : L("指针快捷查询","Pointer Trigger");
+  let sample = "", res = "", cap = "";
+  if (kind === "online") {
+    sample = `<div>You made my</div><div style="font-size:15px;font-weight:600;margin-top:4px;"><span class="hl-word ${fin?'lit':''}">day.</span></div>`;
+    res = fin ? `<b>${L("你让我一整天都很开心。","You made my day.")}</b>` : `<div>day</div><div class="note">${L("一天；白天","day; daytime")}</div>`;
+    cap = enabled ? (fin ? L("结合上下文","With surrounding context") : L("词典释义","Dictionary gloss")) : L("关闭时","When disabled");
+  } else if (kind === "ocr") {
+    sample = `<div style="border:${p>=1?'1.5px dashed var(--accent)':'1px solid var(--border)'};padding:10px;border-radius:7px;text-align:center;">🖼 Welcome</div>`;
+    res = fin ? `<div class="note">Welcome</div><div style="font-size:15px;font-weight:600;">${L("欢迎","Welcome")}</div>` : `<span class="note">${L("图片文字不可直接选中","Image text cannot be selected directly")}</span>`;
+    cap = enabled ? (fin ? L("识别并查询","Recognize and look up") : L("图片中的文字","Text inside image")) : L("关闭时","When disabled");
+  } else {
+    sample = `<span class="hl-word ${p>=1?'lit':''}" style="font-size:15px;font-weight:500;">serendipity</span>`;
+    res = fin ? `<b style="font-size:15px;">${L("意外发现的美好","Fortunate discovery")}</b>` : `<span class="note">…</span>`;
+    cap = fin ? L("原地查看释义","Instant lookup in place") : L("在单词上触发查询","Trigger on word under pointer");
+  }
+  return `
+    <div class="demo-head"><b>${title}</b><span>${L("效果演示","Preview")}</span>
+      <span style="flex:1"></span>
+      <button class="icon-btn" onclick="runDemo('${kind}')">▶</button>
+    </div>
+    <div class="demo-stage">
+      <div class="demo-sample">${sample}</div>
+      <span style="color:var(--subtle)">→</span>
+      <div class="demo-result ${fin?'ready':''}">${res}</div>
+    </div>
+    <p class="note" style="font-size:11px;">${cap}</p>`;
+}
+function renderDemoOnly() {
+  const el = document.getElementById("demo-panel");
+  if (el) {
+    const en = S.demo_kind === "online" ? S.prefs.online_enabled : S.demo_kind === "ocr" ? S.prefs.screen_ocr_fallback : true;
+    el.innerHTML = demoHTML(S.demo_kind, en);
+  }
+  const mg = document.getElementById("mg-demo");
+  if (mg && document.getElementById("modal-gesture").classList.contains("open")) {
+    mg.innerHTML = demoHTML("force", true);
+  }
+}
+function langSelectHTML(id, val, allowSys, allowTarget) {
+  let opts = "";
+  if (allowSys) opts += `<option value="system" ${val==="system"?"selected":""}>${L("跟随系统","Follow System")}</option>`;
+  if (allowTarget) opts += `<option value="target" ${val==="target"?"selected":""}>${L("与译文相同","Same as Translation")}</option>`;
+  const known = LANG_OPTIONS.some(x => x[0] === val) || val === "system" || val === "target";
+  for (const [v, zh, en] of LANG_OPTIONS) {
+    opts += `<option value="${v}" ${val===v?"selected":""}>${L(zh, en)}</option>`;
+  }
+  opts += `<option value="custom" ${!known?"selected":""}>${L("其他语言…","Other…")}</option>`;
+  return `<select id="${id}">${opts}</select>`;
+}
+function render() {
+  const tabs = {
+    general: L("通用","General"),
+    translation: L("翻译","Translation"),
+    service: L("服务","Service"),
+    appearance: L("界面","Appearance"),
+    usage: L("用量","Usage")
+  };
+  const shell = document.getElementById("shell");
+  shell.className = S.prefs.settings_style === "paper" ? "shell paper" : "shell";
+  document.getElementById("page-title").textContent = tabs[S.tab];
+  for (const k of Object.keys(tabs)) {
+    const nb = document.getElementById("nav-" + k);
+    const pt = document.getElementById("ptab-" + k);
+    if (nb) { nb.textContent = tabs[k]; nb.classList.toggle("active", S.tab === k); }
+    if (pt) { pt.textContent = tabs[k]; pt.classList.toggle("active", S.tab === k); }
+  }
+
+  const c = document.getElementById("content");
+  if (S.tab === "general") {
+    c.innerHTML = `
+      <div class="card">
+        <div class="row"><span>${L("界面语言","Interface Language")}</span>
+          <div class="ctrl"><select onchange="savePrefs({interface_language:this.value})">
+            <option value="system" ${S.prefs.interface_language==="system"?"selected":""}>${L("跟随系统","Follow System")}</option>
+            <option value="en" ${S.prefs.interface_language==="en"?"selected":""}>English</option>
+            <option value="zh-Hans" ${S.prefs.interface_language==="zh-Hans"?"selected":""}>简体中文</option>
+            <option value="zh-Hant" ${S.prefs.interface_language==="zh-Hant"?"selected":""}>繁體中文</option>
+          </select></div>
+        </div>
+        <div class="row"><span>${L("显示系统托盘图标","Show Tray Icon")}</span>
+          <div class="ctrl"><label class="switch"><input type="checkbox" ${S.prefs.tray_icon_visible?"checked":""} onchange="savePrefs({tray_icon_visible:this.checked})"><span class="slider"></span></label></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row"><span>${L("鼠标快捷取词","Pointer Trigger")}</span>
+          <div class="ctrl"><select onchange="savePrefs({trigger_mode:this.value})">
+            <option value="middle_click" ${S.prefs.trigger_mode==="middle_click"?"selected":""}>${L("鼠标中键单击","Middle Click")}</option>
+            <option value="alt_click" ${S.prefs.trigger_mode==="alt_click"?"selected":""}>Alt + Click</option>
+            <option value="hold_left" ${S.prefs.trigger_mode==="hold_left"?"selected":""}>${L("长按左键 (320ms)","Hold Left (320ms)")}</option>
+            <option value="disabled" ${S.prefs.trigger_mode==="disabled"?"selected":""}>${L("关闭","Disabled")}</option>
+          </select></div>
+        </div>
+        <div class="row"><span>${L("查询选中文字","Look Up Selection")}</span><div class="ctrl"><span class="keycap">Alt + Shift + T</span></div></div>
+        <div class="row"><span>${L("查询指针下的词","Look Up Under Pointer")}</span><div class="ctrl"><span class="keycap">Alt + Shift + P</span></div></div>
+        <div class="row"><span>${L("框选区域翻译","Translate Region")}</span><div class="ctrl"><span class="keycap">Ctrl + Shift + S</span></div></div>
+      </div>
+      <p class="note">${L("框选翻译浮窗出现后，可直接按空格对照原图、按 Esc 关闭，拖动或点击图钉即可固定。","In the region overlay, press Space to compare with the original, Esc to close, or drag / click Pin to keep open.")}</p>
+      <details>
+        <summary>${L("高级与诊断","Advanced & Diagnostics")}</summary>
+        <div style="display:flex;flex-direction:column;gap:10px;padding-top:10px;">
+          <p class="note">${L("不限制应用名单：优先通过 UI Automation 直接读取文字，失败时可回退屏幕识字。受保护的输入框不支持。","Works across apps: reads via UI Automation first and falls back to Screen OCR if enabled. Protected password fields are skipped.")}</p>
+          ${S.capture_status ? `<p class="note" style="color:var(--fg)">${S.capture_status}</p>` : ""}
+          <div><button class="btn" onclick="send({type:'capture_test'})">${L("测试取词（5 秒后）","Test Capture (in 5s)")}</button></div>
+          <p class="note">${L("点击后请将指针移动到其他应用的文字上，5 秒后自动检测取词并显示结果。关闭本窗口后 PressTrans 仍在后台运行。","Move your cursor onto text in another app; capture runs after 5 seconds. Closing this window keeps PressTrans running in the tray.")}</p>
+        </div>
+      </details>
+      <div class="links-row">
+        <button class="link" onclick="openGestureModal()">${L("手势演示","Trigger Demo")}</button>
+        <button class="link" onclick="openManualModal()">${L("手动查询…","Manual Lookup…")}</button>
+        <button class="link" onclick="send({type:'preview_popup'})">${L("预览浮窗","Preview Popover")}</button>
+        <button class="link" onclick="send({type:'region_demo'})">${L("试一试框选翻译","Try Region Translation")}</button>
+      </div>`;
+  } else if (S.tab === "translation") {
+    c.innerHTML = `
+      <div class="card">
+        <div class="row"><span>${L("译文语言","Translation Language")}</span>
+          <div class="ctrl">${langSelectHTML("sel-target", S.prefs.target_language, true, false)}</div>
+        </div>
+        <div class="row"><span>${L("解释语言","Explanation Language")}</span>
+          <div class="ctrl">${langSelectHTML("sel-expl", S.prefs.explanation_language, false, true)}</div>
+        </div>
+        <div class="row"><span>${L("同语言内容","Same-Language Text")}</span>
+          <div class="ctrl"><select onchange="savePrefs({same_language_translate:this.value==='true'})">
+            <option value="false" ${!S.prefs.same_language_translate?"selected":""}>${L("直接释义","Define Directly")}</option>
+            <option value="true" ${S.prefs.same_language_translate?"selected":""}>${L("翻译为另一种语言","Translate to Alternate")}</option>
+          </select></div>
+        </div>
+        ${S.prefs.same_language_translate ? `<div class="row"><span>${L("另一种语言","Alternate Language")}</span><div class="ctrl">${langSelectHTML("sel-alt", S.prefs.alternate_language, false, false)}</div></div>` : ""}
+      </div>
+      <div class="card">
+        <div class="row"><span>${L("在线服务","Online Service")}</span>
+          <div class="ctrl">
+            <span class="note">${S.prefs.online_enabled ? S.prefs.provider : L("关闭","Off")}</span>
+            <button class="link" onclick="S.tab='service';render();">${L("管理…","Manage…")}</button>
+          </div>
+        </div>
+      </div>
+      <details>
+        <summary>${L("离线词典","Offline Dictionary")}</summary>
+        <div style="display:flex;flex-direction:column;gap:6px;padding-top:8px;">
+          <p class="note">${L("英语 → 中文 · 无需账户，断网也可查询。复杂句可能只提供部分词组释义。","English → Simplified Chinese. Works offline without an API key; complex sentences fall back to phrase glosses.")}</p>
+        </div>
+      </details>`;
+    const bindLang = (id, field) => {
+      const el = document.getElementById(id);
+      if (el) el.onchange = () => {
+        if (el.value !== "custom") savePrefs({ [field]: el.value });
+        else { const custom = prompt(L("输入语言名称（如 Hindi）", "Enter language name (e.g. Hindi)"), S.prefs[field]); if (custom) savePrefs({ [field]: custom }); }
+      };
+    };
+    bindLang("sel-target", "target_language");
+    bindLang("sel-expl", "explanation_language");
+    bindLang("sel-alt", "alternate_language");
+  } else if (S.tab === "service") {
+    c.innerHTML = `
+      <div class="card">
+        <div class="row"><span>${L("在线释义","Online Lookup")}</span>
+          <div class="ctrl">
+            <label class="switch"><input type="checkbox" ${S.prefs.online_enabled?"checked":""} onchange="S.demo_kind='online';savePrefs({online_enabled:this.checked});runDemo('online')"><span class="slider"></span></label>
+            <button class="icon-btn" onclick="runDemo('online')" title="${L("查看效果","Preview")}">▶</button>
+          </div>
+        </div>
+        <div class="row"><span>${S.prefs.provider}</span>
+          <div class="ctrl">
+            <span class="note" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${S.prefs.model}</span>
+            <button class="btn" onclick="openServiceModal()">${L("配置…","Configure…")}</button>
+          </div>
+        </div>
+        <div class="row"><span>${L("屏幕识字","Screen OCR")}</span>
+          <div class="ctrl">
+            <label class="switch"><input type="checkbox" ${S.prefs.screen_ocr_fallback?"checked":""} onchange="S.demo_kind='ocr';savePrefs({screen_ocr_fallback:this.checked});runDemo('ocr')"><span class="slider"></span></label>
+            <button class="icon-btn" onclick="runDemo('ocr')" title="${L("查看效果","Preview")}">▶</button>
+          </div>
+        </div>
+        <div class="row"><span>${L("框选翻译模式","Region Mode")}</span>
+          <div class="ctrl"><select onchange="savePrefs({region_route:this.value})">
+            <option value="ocr_text" ${S.prefs.region_route==="ocr_text"?"selected":""}>${L("本地 OCR + 文本模型","Local OCR + Text LLM")}</option>
+            <option value="vision" ${S.prefs.region_route==="vision"?"selected":""}>${L("多模态直接识图","Multimodal Vision")}</option>
+          </select></div>
+        </div>
+        ${S.prefs.region_route === "ocr_text" ? `
+        <div class="row"><span>${L("无文字时自动回退识图","Auto Vision Fallback")}</span>
+          <div class="ctrl"><label class="switch"><input type="checkbox" ${S.prefs.region_vision_fallback?"checked":""} onchange="savePrefs({region_vision_fallback:this.checked})"><span class="slider"></span></label></div>
+        </div>` : ""}
+      </div>
+      ${S.prefs.online_enabled && !S.configured ? `<div style="display:flex;justify-content:space-between;align-items:center;"><p class="note">${L("尚未配置在线服务密钥","Online API key is not saved yet")}</p><button class="btn" onclick="openServiceModal()">${L("配置…","Configure…")}</button></div>` : ""}
+      <div id="demo-panel" class="demo-box">${demoHTML(S.demo_kind, S.demo_kind === "online" ? S.prefs.online_enabled : S.prefs.screen_ocr_fallback)}</div>
+      <div class="footer-row">
+        <span>${L("在线查询仅发送文字与上下文；本地密码框与密钥严格隔离。","Online queries send only text and context; password fields are blocked and keys stay local.")}</span>
+        <button class="link" onclick="openPrivacyModal()">${L("权限与隐私…","Privacy…")}</button>
+      </div>`;
+  } else if (S.tab === "appearance") {
+    const pInk = S.prefs.popup_ink === "blue" ? "#1d4ed8" : S.prefs.popup_ink === "green" ? "#15803d" : S.prefs.popup_ink === "plum" ? "#7e22ce" : "var(--fg)";
+    const pBg = S.prefs.popup_style === "graphite" ? "#26272c" : S.prefs.popup_style === "paper" ? "#fdfcf8" : "var(--surface)";
+    const pFg = S.prefs.popup_style === "graphite" && S.prefs.popup_ink === "automatic" ? "#f4f4f5" : pInk;
+    const fFam = S.prefs.popup_font === "serif" ? "Georgia, serif" : S.prefs.popup_font === "rounded" ? "'Segoe UI', sans-serif" : "'Microsoft YaHei UI', sans-serif";
+    c.innerHTML = `
+      <div class="card">
+        <div class="row"><span>${L("设置窗口样式","Settings Style")}</span>
+          <div class="ctrl"><select onchange="savePrefs({settings_style:this.value})">
+            <option value="glass" ${S.prefs.settings_style==="glass"?"selected":""}>${L("A · 毛玻璃侧栏","A · Glass Sidebar")}</option>
+            <option value="paper" ${S.prefs.settings_style==="paper"?"selected":""}>${L("B · 纸面顶栏","B · Paper Tabs")}</option>
+          </select></div>
+        </div>
+        <div class="row"><span>${L("浮窗质感","Popover Style")}</span>
+          <div class="ctrl"><select onchange="savePrefs({popup_style:this.value})">
+            <option value="glass" ${S.prefs.popup_style==="glass"?"selected":""}>${L("毛玻璃","Glass")}</option>
+            <option value="paper" ${S.prefs.popup_style==="paper"?"selected":""}>${L("纸面","Paper")}</option>
+            <option value="graphite" ${S.prefs.popup_style==="graphite"?"selected":""}>${L("石墨深色","Graphite")}</option>
+          </select></div>
+        </div>
+        <div class="row"><span>${L("浮窗字体","Popover Font")}</span>
+          <div class="ctrl"><select onchange="savePrefs({popup_font:this.value})">
+            <option value="system" ${S.prefs.popup_font==="system"?"selected":""}>${L("系统默认","System")}</option>
+            <option value="serif" ${S.prefs.popup_font==="serif"?"selected":""}>${L("衬线体","Serif")}</option>
+            <option value="rounded" ${S.prefs.popup_font==="rounded"?"selected":""}>${L("圆角无衬线","Rounded")}</option>
+          </select></div>
+        </div>
+        <div class="row"><span>${L("字号","Font Size")} (${Math.round(S.prefs.popup_font_size)} pt)</span>
+          <div class="ctrl"><input type="range" min="16" max="24" step="1" value="${S.prefs.popup_font_size}" oninput="savePrefs({popup_font_size:Number(this.value)})" style="width:100%" /></div>
+        </div>
+        <div class="row"><span>${L("墨色","Text Ink")}</span>
+          <div class="ctrl"><select onchange="savePrefs({popup_ink:this.value})">
+            <option value="automatic" ${S.prefs.popup_ink==="automatic"?"selected":""}>${L("自动","Automatic")}</option>
+            <option value="blue" ${S.prefs.popup_ink==="blue"?"selected":""}>${L("靛蓝","Blue")}</option>
+            <option value="green" ${S.prefs.popup_ink==="green"?"selected":""}>${L("松绿","Green")}</option>
+            <option value="plum" ${S.prefs.popup_ink==="plum"?"selected":""}>${L("梅紫","Plum")}</option>
+          </select></div>
+        </div>
+        <div class="row"><span>${L("透明度","Opacity")} (${Math.round(S.prefs.popup_opacity*100)}%)</span>
+          <div class="ctrl"><input type="range" min="0.80" max="1.00" step="0.02" value="${S.prefs.popup_opacity}" oninput="savePrefs({popup_opacity:Number(this.value)})" style="width:100%" /></div>
+        </div>
+        <div class="row"><span>${L("清晰字符高亮","Crisp Glyph Highlight")}</span>
+          <div class="ctrl"><label class="switch"><input type="checkbox" ${S.prefs.precise_highlight_enabled?"checked":""} onchange="savePrefs({precise_highlight_enabled:this.checked})"><span class="slider"></span></label></div>
+        </div>
+      </div>
+      <div class="preview-card" style="background:${pBg};opacity:${S.prefs.popup_style==='glass'?S.prefs.popup_opacity:1};">
+        <div style="font-size:12px;color:${S.prefs.popup_style==='graphite'?'#a1a1aa':'var(--muted)'};">That’s a hill to die on.</div>
+        <div style="font-family:${fFam};font-size:${S.prefs.popup_font_size}px;font-weight:500;color:${pFg};margin-top:2px;">${L("那是值得坚持到底的立场。","A position worth defending firmly.")}</div>
+        <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+          <button class="btn" onclick="send({type:'preview_popup'})">${L("在屏幕预览实际浮窗","Show Live Popover")}</button>
+        </div>
+      </div>`;
+  } else if (S.tab === "usage") {
+    const u = S.usage;
+    const totalPages = Math.max(1, Math.ceil((u.count || 0) / 50));
+    const curPage = Math.floor(S.usage_offset / 50) + 1;
+    let rowsHtml = "";
+    if (!u.records || u.records.length === 0) {
+      rowsHtml = `<div style="text-align:center;padding:42px 0;" class="note">${L("暂无在线查询记录","No online requests recorded yet")}</div>`;
+    } else {
+      rowsHtml = u.records.map(r => {
+        const exp = S.usage_expanded === r.id;
+        const dt = new Date(r.timestamp * 1000).toLocaleString();
+        const tok = r.usage ? `${r.usage.total.toLocaleString()} tokens` : L("未返回","N/A");
+        return `<div class="usage-item">
+          <div class="usage-head" onclick="S.usage_expanded=(S.usage_expanded==='${r.id}'?null:'${r.id}');render();">
+            <div><div>${dt}</div><div class="note">${r.model}</div></div>
+            <div style="font-variant-numeric:tabular-nums;">${tok} ${exp?"▾":"▸"}</div>
+          </div>
+          ${exp ? `<div class="footer-row"><span>${r.provider}</span><span>${r.detail?L("详细释义","Detail"):L("简短释义","Brief")} · ${r.status}</span></div>
+          ${r.usage ? `<div class="usage-grid">
+            <div><div class="note">${L("输入","Input")}</div><b>${r.usage.input.toLocaleString()}</b></div>
+            <div><div class="note">${L("输出","Output")}</div><b>${r.usage.output.toLocaleString()}</b></div>
+            <div><div class="note">${L("缓存命中","Cached")}</div><b>${(r.usage.cached||0).toLocaleString()}</b></div>
+            <div><div class="note">${L("推理","Reasoning")}</div><b>${(r.usage.reasoning||0).toLocaleString()}</b></div>
+          </div>` : `<p class="note">${L("服务未返回完整用量。","Usage counters unavailable for this request.")}</p>`}` : ""}
+        </div>`;
+      }).join("");
+    }
+    c.innerHTML = `
+      <div class="metrics">
+        <div class="card" style="padding:12px 14px;"><div class="note">${L("今日 tokens","Today Tokens")}</div><div class="metric-val">${(u.today||0).toLocaleString()}</div></div>
+        <div class="card" style="padding:12px 14px;"><div class="note">${L("累计 tokens","Total Tokens")}</div><div class="metric-val">${(u.total||0).toLocaleString()}</div></div>
+        <div class="card" style="padding:12px 14px;"><div class="note">${L("请求次数","Requests")}</div><div class="metric-val">${(u.count||0).toLocaleString()}</div></div>
+      </div>
+      ${u.unknown > 0 ? `<p class="note">${u.unknown} · ${L("用量未返回，未计入总量","missing usage counters")}</p>` : ""}
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <b style="font-size:12px;">${L("每次查询","Requests")}</b>
+        <div style="display:flex;gap:8px;align-items:center;font-size:12px;">
+          <button class="btn" ${S.usage_offset===0?"disabled":""} onclick="loadUsage(${Math.max(0,S.usage_offset-50)})">◀</button>
+          <span class="note">${curPage} / ${totalPages}</span>
+          <button class="btn" ${(S.usage_offset+50>=u.count)?"disabled":""} onclick="loadUsage(${S.usage_offset+50})">▶</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">${rowsHtml}</div>
+      <div class="footer-row">
+        <span>${L("仅存用量，不保存查询正文。","Only token counters are saved; query text is never stored.")}</span>
+        <span>${((u.bytes||0)/1024).toFixed(1)} KB</span>
+      </div>`;
+  }
+}
+
+function loadUsage(offset) {
+  S.usage_offset = offset;
+  S.usage_expanded = null;
+  send({ type: "load_usage", offset });
+}
+function openServiceModal() {
+  document.getElementById("ms-title").textContent = L("在线服务配置","Online Service Configuration");
+  document.getElementById("ms-prov-lbl").textContent = L("服务商","Provider");
+  document.getElementById("ms-model-lbl").textContent = L("模型名称","Model");
+  document.getElementById("ms-vmodel-lbl").textContent = L("识图模型（可选，留空沿用主模型）","Vision Model (Optional)");
+  document.getElementById("ms-note").textContent = L("API Key 仅保存在本机当前用户数据目录（ACL 严格限权），不与请求正文同库。切换 Base URL 后需重新输入 Key。","API Key is stored locally under your user ACL directory. Changing Base URL requires saving the key for the new endpoint.");
+  document.getElementById("ms-cancel").textContent = L("取消","Cancel");
+  document.getElementById("ms-save").textContent = L("保存","Save");
+  document.getElementById("ms-provider").value = S.prefs.provider;
+  document.getElementById("ms-url").value = S.prefs.base_url;
+  document.getElementById("ms-model").value = S.prefs.model;
+  document.getElementById("ms-vmodel").value = S.prefs.region_vision_model || "";
+  document.getElementById("ms-key").value = "";
+  document.getElementById("ms-key").placeholder = L("留空保留当前地址的密钥","Leave blank to keep existing key");
+  document.getElementById("ms-err").style.display = "none";
+  document.getElementById("modal-service").classList.add("open");
+}
+function openManualModal() {
+  document.getElementById("mm-title").textContent = L("手动查询","Manual Lookup");
+  document.getElementById("mm-cancel").textContent = L("取消","Cancel");
+  document.getElementById("mm-submit").textContent = L("查询释义","Look Up");
+  document.getElementById("mm-input").value = "";
+  document.getElementById("mm-count").textContent = "0 / 1000";
+  document.getElementById("mm-submit").disabled = true;
+  document.getElementById("modal-manual").classList.add("open");
+  setTimeout(() => document.getElementById("mm-input").focus(), 40);
+}
+function openPrivacyModal() {
+  document.getElementById("mp-title").textContent = L("数据与权限说明","Privacy & Permissions");
+  document.getElementById("mp-body1").textContent = L("1. 在线查词与区域翻译仅发送所选文字/截图内容至你主动配置的 API 服务商。","1. Online lookups and region translations are sent only to the provider you explicitly configure.");
+  document.getElementById("mp-body2").textContent = L("2. 清晰字符高亮与本地 OCR 完全在本机内存完成，截图不落盘、不上传。","2. Glyph highlighting and local OCR run completely on-device and never upload screenshots unless you trigger Vision.");
+  document.getElementById("mp-body3").textContent = L("3. 密码输入框通过 UI Automation IsPassword 检测自动跳过；从不模拟 Ctrl+C 或劫持剪贴板。","3. Password inputs are skipped via UI Automation; clipboard is never modified during capture.");
+  document.getElementById("mp-done").textContent = L("完成","Done");
+  document.getElementById("modal-privacy").classList.add("open");
+}
+function openGestureModal() {
+  document.getElementById("mg-title").textContent = L("快捷取词演示","Pointer Trigger Demo");
+  document.getElementById("mg-done").textContent = L("完成","Done");
+  document.getElementById("modal-gesture").classList.add("open");
+  runDemo("force");
+}
+
+document.querySelectorAll("[data-tab]").forEach(btn => {
+  btn.onclick = () => {
+    S.tab = btn.getAttribute("data-tab");
+    render();
+    if (S.tab === "usage") loadUsage(S.usage_offset);
+  };
+});
+document.getElementById("ms-provider").onchange = e => {
+  const p = PROVIDERS[e.target.value];
+  if (p) {
+    if (p.url) document.getElementById("ms-url").value = p.url;
+    if (p.model) document.getElementById("ms-model").value = p.model;
+  }
+  document.getElementById("ms-key").value = "";
+};
+document.getElementById("ms-cancel").onclick = () => document.getElementById("modal-service").classList.remove("open");
+document.getElementById("ms-save").onclick = () => {
+  const url = document.getElementById("ms-url").value.trim();
+  const model = document.getElementById("ms-model").value.trim();
+  if (!url || !model) {
+    const err = document.getElementById("ms-err");
+    err.textContent = L("请填写有效的 Base URL 与模型名称","Enter a valid Base URL and model name");
+    err.style.display = "block";
+    return;
+  }
+  send({
+    type: "save_service",
+    provider: document.getElementById("ms-provider").value,
+    base_url: url,
+    model,
+    region_vision_model: document.getElementById("ms-vmodel").value.trim(),
+    api_key: document.getElementById("ms-key").value
+  });
+  document.getElementById("modal-service").classList.remove("open");
+};
+document.getElementById("mm-input").oninput = e => {
+  const count = [...e.target.value].length;
+  document.getElementById("mm-count").textContent = `${count} / 1000`;
+  document.getElementById("mm-submit").disabled = !e.target.value.trim() || count > 1000;
+};
+document.getElementById("mm-cancel").onclick = () => document.getElementById("modal-manual").classList.remove("open");
+document.getElementById("mm-submit").onclick = () => {
+  const text = document.getElementById("mm-input").value.trim();
+  if (text) {
+    send({ type: "manual_lookup", text });
+    document.getElementById("modal-manual").classList.remove("open");
+  }
+};
+document.getElementById("mp-done").onclick = () => document.getElementById("modal-privacy").classList.remove("open");
+document.getElementById("mg-done").onclick = () => document.getElementById("modal-gesture").classList.remove("open");
+
+window.__PT_APPLY_STATE__ = st => {
+  S.prefs = st.prefs;
+  S.configured = !!st.configured;
+  S.effective_locale = st.effective_locale || S.effective_locale;
+  if (st.capture_status !== undefined) S.capture_status = st.capture_status;
+  render();
+  if (st.open_manual) openManualModal();
+};
+window.__PT_APPLY_USAGE__ = page => {
+  S.usage = page;
+  if (S.tab === "usage") render();
+};
+window.__PT_CAPTURE_STATUS__ = msg => {
+  S.capture_status = msg;
+  if (S.tab === "general") render();
+};
+
+render();
+</script>
+</body>
+</html>
