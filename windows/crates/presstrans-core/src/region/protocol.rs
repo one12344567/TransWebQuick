@@ -364,6 +364,8 @@ struct Cluster {
     lines: Vec<RawLine>,
 }
 
+pub type DividerCheck<'a> = &'a dyn Fn(&RawLine, &RawLine) -> bool;
+
 /// Merges vertically stacked OCR lines into paragraphs while preserving spatially distinct UI zones.
 pub struct RegionBlockMerger;
 
@@ -400,14 +402,13 @@ impl RegionBlockMerger {
         if PURE_CELL_RE.is_match(trimmed) {
             return true;
         }
-        if !trimmed.chars().any(char::is_whitespace) {
-            if trimmed == "MeMento"
+        if !trimmed.chars().any(char::is_whitespace)
+            && (trimmed == "MeMento"
                 || SUBSCRIPT_TAG_RE.is_match(trimmed)
                 || MEMENTO_TAG_RE.is_match(trimmed)
-                || Self::is_code_identifier(trimmed)
-            {
-                return true;
-            }
+                || Self::is_code_identifier(trimmed))
+        {
+            return true;
         }
         if trimmed.contains('=') && trimmed.chars().count() <= 26 {
             let math_tokens: HashSet<&'static str> = [
@@ -472,12 +473,10 @@ impl RegionBlockMerger {
                 return true;
             }
         }
-        if trimmed.chars().count() <= 18 && !trimmed.contains('.') && !trimmed.contains(':') {
-            if trimmed.starts_with('|') || trimmed.starts_with("[R") || trimmed.starts_with("R_") {
-                return true;
-            }
-        }
-        false
+        trimmed.chars().count() <= 18
+            && !trimmed.contains('.')
+            && !trimmed.contains(':')
+            && (trimmed.starts_with('|') || trimmed.starts_with("[R") || trimmed.starts_with("R_"))
     }
 
     pub fn starts_list_item(text: &str) -> bool {
@@ -498,7 +497,7 @@ impl RegionBlockMerger {
         raw_lines: &[RawLine],
         canvas_bg_hex: Option<&str>,
         canvas_height: Option<f64>,
-        divider_check: Option<&dyn Fn(&RawLine, &RawLine) -> bool>,
+        divider_check: Option<DividerCheck<'_>>,
     ) -> Vec<LayoutTextBlock> {
         let cleaned_raw: Vec<RawLine> = raw_lines
             .iter()
@@ -1025,7 +1024,7 @@ impl RegionBlockMerger {
         has_companion: bool,
         has_numeric_companion: bool,
         clusters: &[Cluster],
-        divider_check: Option<&dyn Fn(&RawLine, &RawLine) -> bool>,
+        divider_check: Option<DividerCheck<'_>>,
     ) -> Option<usize> {
         let mut best_index = None;
         let mut best_gap = i32::MAX;
@@ -1637,11 +1636,10 @@ impl RegionLayoutSolver {
                 let anchor = rgb_pairs[i].1;
                 let mut group = vec![i];
                 visited_ink.insert(i);
-                for j in 0..rgb_pairs.len() {
+                for (j, &(_, cand)) in rgb_pairs.iter().enumerate() {
                     if visited_ink.contains(&j) {
                         continue;
                     }
-                    let cand = rgb_pairs[j].1;
                     let delta = (anchor.0 as i32 - cand.0 as i32)
                         .abs()
                         .max((anchor.1 as i32 - cand.1 as i32).abs())

@@ -28,6 +28,5 @@ tokio-util = "0.7"
 unicode-segmentation = "1.12"
 url = "2"
 uuid = { version = "1", features = ["v4"] }
-rayon = "1.10"
 regex = "1"
 thiserror = "2"

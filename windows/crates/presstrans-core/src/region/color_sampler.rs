@@ -213,7 +213,7 @@ impl RegionColorSampler {
                 Self::hex(fallback.0, fallback.1, fallback.2),
             );
         }
-        ink_samples.sort_by(|a, b| b.3.cmp(&a.3));
+        ink_samples.sort_by_key(|a| std::cmp::Reverse(a.3));
         let take_count = ink_samples
             .len()
             .min(((ink_samples.len() as f64 * 0.20).ceil() as usize).clamp(3, 30));
@@ -277,7 +277,7 @@ impl RegionColorSampler {
             );
         }
 
-        ink_samples.sort_by(|a, b| b.3.cmp(&a.3));
+        ink_samples.sort_by_key(|a| std::cmp::Reverse(a.3));
         let take_count = ink_samples
             .len()
             .min(((ink_samples.len() as f64 * 0.15).ceil() as usize).clamp(3, 60));

@@ -36,7 +36,7 @@ impl LookupEngine {
     ) where
         FLocal: Fn() -> BoxFuture<'static, Option<DictionaryResult>> + Send + Sync,
         FOnline: FnOnce(TextSink) -> BoxFuture<'static, Result<(), String>> + Send,
-        FEmit: FnMut(LookupUpdate) -> BoxFuture<'static, ()> + Send,
+        FEmit: FnMut(LookupUpdate) -> BoxFuture<'static, ()> + Send + 'static,
     {
         if cancel.is_cancelled() {
             return;

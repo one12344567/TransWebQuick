@@ -105,7 +105,7 @@ impl TextTarget {
             return None;
         }
 
-        let mut byte_to_utf16 = |target_byte: usize| -> usize {
+        let byte_to_utf16 = |target_byte: usize| -> usize {
             text[..target_byte].chars().map(char::len_utf16).sum()
         };
 

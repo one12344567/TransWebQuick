@@ -110,10 +110,8 @@ impl OfflineDictionary {
     pub fn normalize(text: &str) -> String {
         let lower = text
             .to_lowercase()
-            .replace('’', "'")
-            .replace('‘', "'")
-            .replace('–', "-")
-            .replace('—', "-");
+            .replace(['’', '‘'], "'")
+            .replace(['–', '—'], "-");
         let joined: String = lower.split_whitespace().collect::<Vec<_>>().join(" ");
         joined
             .trim_matches(|c: char| " .,!?:;\"()[]{}".contains(c))

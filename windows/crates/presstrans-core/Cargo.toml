@@ -5,7 +5,6 @@ version.workspace = true
 license.workspace = true
 
 [dependencies]
-rayon.workspace = true
 regex.workspace = true
 rusqlite.workspace = true
 serde.workspace = true

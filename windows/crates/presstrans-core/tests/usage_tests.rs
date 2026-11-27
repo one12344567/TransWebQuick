@@ -41,19 +41,17 @@ fn usage_parsing_and_ledger_checks() {
     let db_path = dir.join("usage.sqlite");
 
     let today_start = 1_700_000_000.0_f64;
-    let mut ledger = Some(UsageLedger::open(&db_path).unwrap());
+    let ledger = UsageLedger::open(&db_path).unwrap();
     let first = UsageRecord::with_timestamp(today_start + 10.0, "DeepSeek", "test-model", false, "running", None);
-    ledger.as_ref().unwrap().save(&first).unwrap();
+    ledger.save(&first).unwrap();
 
     let mut finished = first.clone();
     finished.status = "completed".to_string();
     finished.usage = deepseek.usage;
-    ledger.as_ref().unwrap().save(&finished).unwrap();
-    ledger.as_ref().unwrap().save(&finished).unwrap(); // Idempotent upsert on completion replay
+    ledger.save(&finished).unwrap();
+    ledger.save(&finished).unwrap(); // Idempotent upsert on completion replay
 
     ledger
-        .as_ref()
-        .unwrap()
         .save(&UsageRecord::with_timestamp(
             today_start + 20.0,
             "Custom",
@@ -64,8 +62,6 @@ fn usage_parsing_and_ledger_checks() {
         ))
         .unwrap();
     ledger
-        .as_ref()
-        .unwrap()
         .save(&UsageRecord::with_timestamp(
             today_start + 30.0,
             "OpenAI",
@@ -76,7 +72,7 @@ fn usage_parsing_and_ledger_checks() {
         ))
         .unwrap();
 
-    let mut page = ledger.as_ref().unwrap().page(0, 50, today_start).unwrap();
+    let mut page = ledger.page(0, 50, today_start).unwrap();
     assert_eq!(page.count, 3);
     assert_eq!(page.total, 225);
     assert_eq!(page.today, 225);
@@ -84,8 +80,6 @@ fn usage_parsing_and_ledger_checks() {
     assert_eq!(page.records.first().unwrap().status, "failed");
 
     ledger
-        .as_ref()
-        .unwrap()
         .save(&UsageRecord::with_timestamp(
             today_start - 10.0,
             "DeepSeek",
@@ -96,11 +90,11 @@ fn usage_parsing_and_ledger_checks() {
         ))
         .unwrap();
     let pending = UsageRecord::with_timestamp(today_start + 40.0, "Custom", "pending", false, "running", None);
-    ledger.as_ref().unwrap().save(&pending).unwrap();
+    ledger.save(&pending).unwrap();
 
-    ledger = None;
-    ledger = Some(UsageLedger::open(&db_path).unwrap());
-    page = ledger.as_ref().unwrap().page(0, 50, today_start).unwrap();
+    drop(ledger);
+    let ledger = UsageLedger::open(&db_path).unwrap();
+    page = ledger.page(0, 50, today_start).unwrap();
     assert_eq!(page.count, 5);
     assert_eq!(page.total, 350);
     assert_eq!(page.today, 225);
@@ -110,14 +104,12 @@ fn usage_parsing_and_ledger_checks() {
         .iter()
         .any(|r| r.id == pending.id && r.status == "interrupted"));
 
-    let second = ledger.as_ref().unwrap().page(2, 2, today_start).unwrap();
+    let second = ledger.page(2, 2, today_start).unwrap();
     assert_eq!(second.records.len(), 2);
     assert_eq!(second.records[0].id, page.records[2].id);
 
     for _ in 0..995 {
         ledger
-            .as_ref()
-            .unwrap()
             .save(&UsageRecord::with_timestamp(
                 today_start + 50.0,
                 "DeepSeek",
@@ -128,7 +120,7 @@ fn usage_parsing_and_ledger_checks() {
             ))
             .unwrap();
     }
-    page = ledger.as_ref().unwrap().page(0, 50, today_start).unwrap();
+    page = ledger.page(0, 50, today_start).unwrap();
     assert_eq!(page.count, 1000);
     assert_eq!(page.records.len(), 50);
 
