@@ -42,3 +42,16 @@ cargo build --workspace --release --manifest-path windows\Cargo.toml
 - `--demo` — Preview the floating lookup bubble immediately
 - `--region-demo` — Preview the 1:1 region translation overlay
 - `--settings` — Open the 5-tab Settings window directly
+
+## Packaging & Release
+
+```powershell
+# Build release binary + portable ZIP (+ Inno Setup installer if ISCC.exe is installed) + SHA256SUMS.txt
+powershell -ExecutionPolicy Bypass -File scripts\package-windows.ps1 -SkipDictionary
+```
+
+- Output artifacts are placed in `dist/`:
+  - `PressTrans-v<version>-win-x64-portable.zip`
+  - `PressTrans-v<version>-win-x64-setup.exe` (when Inno Setup 6 is installed)
+  - `SHA256SUMS.txt`
+- Automated GitHub Releases: push a `v*` tag (`git tag v3.0.0 && git push origin v3.0.0`) to trigger `.github/workflows/release-windows.yml`.
