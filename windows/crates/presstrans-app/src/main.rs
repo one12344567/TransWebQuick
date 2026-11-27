@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod localization;
+mod region;
 mod translator;
 
 use std::cell::RefCell;
@@ -25,7 +26,8 @@ use presstrans_platform::{
     WM_APP_TRAY, WM_APP_TRIGGER_LOOKUP,
 };
 use presstrans_render::{
-    D2DResources, LookupAction, LookupAppearanceConfig, LookupPanelWindow, WordHighlightWindow,
+    D2DResources, LookupAction, LookupAppearanceConfig, LookupPanelWindow, RegionOverlayAction,
+    WordHighlightWindow,
 };
 use tokio_util::sync::CancellationToken;
 use windows::core::w;
@@ -42,6 +44,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use localization::{resolve_locale, tr, UiLocale};
+use region::{PostRegionEvent, RegionCoordinator, RegionEvent, RegionRunCtx};
 use translator::translate_lookup;
 
 const WM_APP_DISPATCH: u32 = WM_APP + 30;
@@ -59,6 +62,9 @@ enum UiEvent {
         session_id: u64,
         note: String,
     },
+    RegionSelectDone(Option<Rect>),
+    RegionAction(RegionOverlayAction),
+    Region(RegionEvent),
 }
 
 #[derive(Clone, Copy)]
@@ -74,6 +80,7 @@ struct AppCoordinator {
     d2d: Rc<D2DResources>,
     panel: LookupPanelWindow,
     highlight: WordHighlightWindow,
+    region: RegionCoordinator,
     uia: UiaCaptureService,
     tray: TrayIcon,
     prefs: AppPreferences,
@@ -181,8 +188,36 @@ impl AppCoordinator {
         }
     }
 
+    fn region_poster(&self) -> PostRegionEvent {
+        let hwnd_raw = self.coord_hwnd.0 as isize;
+        let queue = Arc::clone(&self.events);
+        Arc::new(move |ev| {
+            Self::post_event(hwnd_raw, &queue, UiEvent::Region(ev));
+        })
+    }
+
+    fn start_region_selection(&mut self) {
+        self.dismiss(true);
+        self.region.hide();
+        let hwnd_raw = self.coord_hwnd.0 as isize;
+        let queue = Arc::clone(&self.events);
+        let hint = tr("拖动框选翻译区域 · Esc 取消", &self.prefs.interface_language);
+        self.region.selection.start(hint, move |rect_opt| {
+            Self::post_event(hwnd_raw, &queue, UiEvent::RegionSelectDone(rect_opt));
+        });
+    }
+
+    fn show_region_demo(&mut self) {
+        self.dismiss(true);
+        self.region.present_mock_demo(&self.prefs);
+        self.last_shown_at = Some(Instant::now());
+        start_dismissal_hooks(self.coord_hwnd, self.region.overlay.hwnd());
+    }
+
     fn handle_menu_command(&mut self, cmd: u32) {
         match cmd {
+            CMD_REGION_TRANSLATE => self.start_region_selection(),
+            CMD_REGION_DEMO => self.show_region_demo(),
             CMD_LOOKUP_SELECTION => self.trigger_selection_lookup(),
             CMD_PREVIEW_POPUP => self.show_demo_popup(),
             CMD_HIDE_TRAY => {
@@ -193,10 +228,7 @@ impl AppCoordinator {
             CMD_QUIT => unsafe {
                 PostQuitMessage(0);
             },
-            // M3/M4 commands fall back cleanly to info/demo until those milestones wire UI shells.
-            CMD_REGION_DEMO | CMD_REGION_TRANSLATE => {
-                self.show_demo_popup();
-            }
+            // M4 will replace CMD_MANUAL_LOOKUP and CMD_SETTINGS with the interactive Settings WebView.
             CMD_MANUAL_LOOKUP | CMD_SETTINGS => {
                 self.show_demo_popup();
             }
@@ -215,9 +247,13 @@ impl AppCoordinator {
         if let Some(cancel) = self.active_cancel.take() {
             cancel.cancel();
         }
-        stop_dismissal_hooks();
         self.panel.hide();
         self.highlight.hide();
+        if self.region.overlay.is_visible() && (force || !self.region.overlay.is_pinned()) {
+            self.region.hide();
+        } else if !self.region.overlay.is_visible() {
+            stop_dismissal_hooks();
+        }
     }
 
     fn show_demo_popup(&mut self) {
@@ -593,6 +629,39 @@ impl AppCoordinator {
                         }
                     });
                 }
+                UiEvent::RegionSelectDone(rect_opt) => {
+                    if let Some(rect) = rect_opt {
+                        let post = self.region_poster();
+                        let handle = self.runtime.handle().clone();
+                        self.region.begin_capture_and_translate(
+                            rect,
+                            RegionRunCtx {
+                                prefs: &self.prefs,
+                                runtime: &handle,
+                                coord_hwnd: self.coord_hwnd,
+                                dict: self.dictionary.clone(),
+                                ledger: self.ledger.clone(),
+                                post,
+                            },
+                        );
+                        self.last_shown_at = Some(Instant::now());
+                    }
+                }
+                UiEvent::RegionAction(action) => {
+                    let post = self.region_poster();
+                    let handle = self.runtime.handle().clone();
+                    self.region.handle_action(
+                        action,
+                        &self.prefs,
+                        &handle,
+                        self.dictionary.clone(),
+                        self.ledger.clone(),
+                        post,
+                    );
+                }
+                UiEvent::Region(region_ev) => {
+                    self.region.apply_event(region_ev);
+                }
             }
         }
 
@@ -727,7 +796,7 @@ unsafe extern "system" fn coord_wnd_proc(
                         let pt = cursor_position();
                         coord.trigger_pointer_lookup(pt);
                     }
-                    HOTKEY_REGION => coord.show_demo_popup(),
+                    HOTKEY_REGION => coord.start_region_selection(),
                     _ => {}
                 }
             }
@@ -764,6 +833,7 @@ fn main() {
     let d2d = Rc::new(D2DResources::new().expect("initialize Direct2D/DirectWrite"));
     let panel = LookupPanelWindow::new(Rc::clone(&d2d)).expect("create lookup panel");
     let highlight = WordHighlightWindow::new().expect("create highlight overlay");
+    let region = RegionCoordinator::new(Rc::clone(&d2d)).expect("create region coordinator");
 
     let coord_hwnd = unsafe {
         let hinstance = GetModuleHandleW(None).expect("module handle");
@@ -816,6 +886,7 @@ fn main() {
         d2d,
         panel,
         highlight,
+        region,
         uia: UiaCaptureService::new(),
         tray,
         prefs,
@@ -837,13 +908,21 @@ fn main() {
         }
     });
 
+    let hwnd_for_region = coord_hwnd.0 as isize;
+    let queue_for_region = Arc::clone(&coord.borrow().events);
+    coord.borrow().region.overlay.set_action_handler(move |action| {
+        AppCoordinator::post_event(hwnd_for_region, &queue_for_region, UiEvent::RegionAction(action));
+    });
+
     unsafe {
         let raw = Rc::into_raw(Rc::clone(&coord)) as isize;
         SetWindowLongPtrW(coord_hwnd, GWLP_USERDATA, raw);
     }
 
     let args: Vec<String> = std::env::args().collect();
-    if args.iter().any(|a| a == "--demo" || a == "--region-demo") {
+    if args.iter().any(|a| a == "--region-demo") {
+        coord.borrow_mut().show_region_demo();
+    } else if args.iter().any(|a| a == "--demo") {
         coord.borrow_mut().show_demo_popup();
     }
 
