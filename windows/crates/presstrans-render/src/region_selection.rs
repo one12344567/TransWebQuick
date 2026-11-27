@@ -3,39 +3,61 @@ use std::ffi::OsStr;
 use std::os::windows::ffi::OsStrExt;
 use std::rc::Rc;
 
-use presstrans_core::{Point, Rect};
-use presstrans_platform::enumerate_monitors;
-use windows::core::{w, PCWSTR};
+use presstrans_core::{Point, Rect, RgbaImage};
+use presstrans_platform::{capture_rect, enumerate_monitors};
+use windows::core::w;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
-use windows::Win32::Graphics::Direct2D::Common::D2D_RECT_F;
-use windows::Win32::Graphics::Direct2D::D2D1_ROUNDED_RECT;
-use windows::Win32::Graphics::DirectWrite::DWRITE_FONT_WEIGHT_MEDIUM;
-use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    ReleaseCapture, SetCapture, VK_ESCAPE,
+use windows::Win32::Graphics::Direct2D::Common::{
+    D2D1_ALPHA_MODE_IGNORE, D2D1_PIXEL_FORMAT, D2D_POINT_2F, D2D_RECT_F, D2D_SIZE_U,
 };
+use windows::Win32::Graphics::Direct2D::{
+    ID2D1Bitmap, ID2D1HwndRenderTarget, ID2D1SolidColorBrush, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
+    D2D1_BITMAP_PROPERTIES, D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_HWND_RENDER_TARGET_PROPERTIES,
+    D2D1_PRESENT_OPTIONS_IMMEDIATELY, D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_DEFAULT,
+    D2D1_ROUNDED_RECT,
+};
+use windows::Win32::Graphics::DirectWrite::{IDWriteTextFormat, DWRITE_FONT_WEIGHT_MEDIUM};
+use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
+use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, InvalidateRect, PAINTSTRUCT};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, VK_ESCAPE};
 use windows::Win32::UI::WindowsAndMessaging::{
-    DefWindowProcW, DestroyWindow, GetWindowLongPtrW, KillTimer, LoadCursorW, RegisterClassExW,
-    SetCursor, SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow,
-    CreateWindowExW, GWLP_USERDATA, HWND_TOPMOST, IDC_CROSS, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOSIZE, SW_SHOWNOACTIVATE, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP,
-    WM_MOUSEMOVE, WM_RBUTTONDOWN, WM_TIMER, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_TOOLWINDOW,
-    WS_EX_TOPMOST, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GetWindowLongPtrW, KillTimer, LoadCursorW,
+    RegisterClassExW, SetCursor, SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos,
+    ShowWindow, GWLP_USERDATA, HCURSOR, HWND_TOPMOST, IDC_CROSS, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONDOWN,
+    WM_LBUTTONUP, WM_MOUSEMOVE, WM_PAINT, WM_RBUTTONDOWN, WM_SETCURSOR, WM_TIMER, WNDCLASSEXW,
+    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
-use super::d2d::{d2d_color, D2DResources};
+use super::d2d::{d2d_color, d2d_measuring_mode, D2DResources};
 
 const SETTLE_TIMER_ID: usize = 81;
+
+struct CachedResources {
+    target: ID2D1HwndRenderTarget,
+    desktop_bmp: Option<ID2D1Bitmap>,
+    scrim_brush: ID2D1SolidColorBrush,
+    inner_brush: ID2D1SolidColorBrush,
+    accent_brush: ID2D1SolidColorBrush,
+    white_brush: ID2D1SolidColorBrush,
+    pill_bg: ID2D1SolidColorBrush,
+    pill_border: ID2D1SolidColorBrush,
+    pill_fmt: Option<IDWriteTextFormat>,
+}
 
 struct MonitorSurface {
     hwnd: HWND,
     bounds: Rect,
+    gpu: Option<CachedResources>,
+    last_local_rect: Option<Rect>,
 }
 
 type FinishCallback = Box<dyn FnMut(Option<Rect>)>;
 
 struct SelectionShared {
     d2d: Rc<D2DResources>,
+    cross_cursor: Option<HCURSOR>,
     surfaces: Vec<MonitorSurface>,
     anchor_screen: Option<Point>,
     current_screen: Option<Point>,
@@ -45,16 +67,18 @@ struct SelectionShared {
     callback: Option<FinishCallback>,
 }
 
-/// Multi-monitor full-screen region crosshair selector mirroring macOS `RegionSelectionController`.
+/// Multi-monitor full-screen region crosshair selector using GPU `ID2D1HwndRenderTarget` and coalesced `WM_PAINT`.
 pub struct RegionSelectionController {
     shared: Rc<RefCell<SelectionShared>>,
 }
 
 impl RegionSelectionController {
     pub fn new(d2d: Rc<D2DResources>) -> Self {
+        let cross_cursor = unsafe { LoadCursorW(None, IDC_CROSS).ok() };
         Self {
             shared: Rc::new(RefCell::new(SelectionShared {
                 d2d,
+                cross_cursor,
                 surfaces: Vec::new(),
                 anchor_screen: None,
                 current_screen: None,
@@ -80,6 +104,12 @@ impl RegionSelectionController {
             return;
         }
 
+        // Capture each monitor snapshot BEFORE creating or showing overlay windows.
+        let captures: Vec<(Rect, Option<RgbaImage>)> = monitors
+            .iter()
+            .map(|m| (m.bounds, capture_rect(m.bounds)))
+            .collect();
+
         {
             let mut st = self.shared.borrow_mut();
             st.anchor_screen = None;
@@ -95,24 +125,25 @@ impl RegionSelectionController {
                 return;
             };
             let class_name = w!("PressTransRegionSelect");
-            let cursor = LoadCursorW(None, IDC_CROSS).ok();
+            let cross = self.shared.borrow().cross_cursor.unwrap_or_default();
             let wc = WNDCLASSEXW {
                 cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
                 lpfnWndProc: Some(select_wnd_proc),
                 hInstance: hinstance.into(),
-                hCursor: cursor.unwrap_or_default(),
+                hCursor: cross,
                 lpszClassName: class_name,
                 ..Default::default()
             };
             let _ = RegisterClassExW(&wc);
 
-            for mon in &monitors {
-                let x = mon.bounds.min_x().round() as i32;
-                let y = mon.bounds.min_y().round() as i32;
-                let w = mon.bounds.width.round().max(1.0) as i32;
-                let h = mon.bounds.height.round().max(1.0) as i32;
+            let d2d = Rc::clone(&self.shared.borrow().d2d);
+            for (bounds, snapshot) in captures {
+                let x = bounds.min_x().round() as i32;
+                let y = bounds.min_y().round() as i32;
+                let w = bounds.width.round().max(1.0) as i32;
+                let h = bounds.height.round().max(1.0) as i32;
                 let Ok(hwnd) = CreateWindowExW(
-                    WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+                    WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
                     class_name,
                     w!("PressTransSelect"),
                     WS_POPUP,
@@ -127,15 +158,17 @@ impl RegionSelectionController {
                 ) else {
                     continue;
                 };
+                let gpu = create_gpu_resources(&d2d, hwnd, w as u32, h as u32, snapshot.as_ref());
                 let raw = Rc::into_raw(Rc::clone(&self.shared)) as isize;
                 SetWindowLongPtrW(hwnd, GWLP_USERDATA, raw);
                 self.shared.borrow_mut().surfaces.push(MonitorSurface {
                     hwnd,
-                    bounds: mon.bounds,
+                    bounds,
+                    gpu,
+                    last_local_rect: None,
                 });
             }
 
-            render_all(&self.shared);
             for surf in &self.shared.borrow().surfaces {
                 let _ = SetWindowPos(
                     surf.hwnd,
@@ -147,6 +180,7 @@ impl RegionSelectionController {
                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
                 );
                 let _ = ShowWindow(surf.hwnd, SW_SHOWNOACTIVATE);
+                let _ = InvalidateRect(surf.hwnd, None, false);
             }
             if let Some(first) = self.shared.borrow().surfaces.first() {
                 let _ = SetForegroundWindow(first.hwnd);
@@ -166,27 +200,114 @@ impl RegionSelectionController {
     }
 
     fn cancel_silently(&self) {
-        let surfaces = {
-            let mut st = self.shared.borrow_mut();
-            st.active = false;
-            st.anchor_screen = None;
-            st.current_screen = None;
-            st.pending_rect = None;
-            std::mem::take(&mut st.surfaces)
-        };
         unsafe {
-            let _ = ReleaseCapture();
-            for surf in surfaces {
-                let _ = KillTimer(surf.hwnd, SETTLE_TIMER_ID);
-                let ptr = GetWindowLongPtrW(surf.hwnd, GWLP_USERDATA) as *const RefCell<SelectionShared>;
-                if !ptr.is_null() {
-                    SetWindowLongPtrW(surf.hwnd, GWLP_USERDATA, 0);
-                    drop(Rc::from_raw(ptr));
-                }
-                let _ = DestroyWindow(surf.hwnd);
-            }
+            cleanup_windows(&self.shared);
         }
     }
+}
+
+unsafe fn create_gpu_resources(
+    d2d: &D2DResources,
+    hwnd: HWND,
+    width: u32,
+    height: u32,
+    snapshot: Option<&RgbaImage>,
+) -> Option<CachedResources> {
+    let rt_props = D2D1_RENDER_TARGET_PROPERTIES {
+        r#type: D2D1_RENDER_TARGET_TYPE_DEFAULT,
+        pixelFormat: D2D1_PIXEL_FORMAT {
+            format: DXGI_FORMAT_B8G8R8A8_UNORM,
+            alphaMode: D2D1_ALPHA_MODE_IGNORE,
+        },
+        dpiX: 96.0,
+        dpiY: 96.0,
+        ..Default::default()
+    };
+    let hwnd_props = D2D1_HWND_RENDER_TARGET_PROPERTIES {
+        hwnd,
+        pixelSize: D2D_SIZE_U { width, height },
+        presentOptions: D2D1_PRESENT_OPTIONS_IMMEDIATELY,
+    };
+    let target = d2d
+        .d2d_factory
+        .CreateHwndRenderTarget(&rt_props, &hwnd_props)
+        .ok()?;
+
+    let desktop_bmp = snapshot.and_then(|img| {
+        if !img.is_valid() {
+            return None;
+        }
+        let bgra = rgba_to_bgra_opaque(&img.data);
+        let bmp_props = D2D1_BITMAP_PROPERTIES {
+            pixelFormat: D2D1_PIXEL_FORMAT {
+                format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                alphaMode: D2D1_ALPHA_MODE_IGNORE,
+            },
+            dpiX: 96.0,
+            dpiY: 96.0,
+        };
+        target
+            .CreateBitmap(
+                D2D_SIZE_U {
+                    width: img.width,
+                    height: img.height,
+                },
+                Some(bgra.as_ptr().cast()),
+                img.width * 4,
+                &bmp_props,
+            )
+            .ok()
+    });
+
+    let scrim_brush = target
+        .CreateSolidColorBrush(&d2d_color(0.0, 0.0, 0.0, 0.24), None)
+        .ok()?;
+    let inner_brush = target
+        .CreateSolidColorBrush(&d2d_color(1.0, 1.0, 1.0, 0.65), None)
+        .ok()?;
+    let accent_brush = target
+        .CreateSolidColorBrush(&d2d_color(0.15, 0.45, 0.96, 0.96), None)
+        .ok()?;
+    let white_brush = target
+        .CreateSolidColorBrush(&d2d_color(1.0, 1.0, 1.0, 1.0), None)
+        .ok()?;
+    let pill_bg = target
+        .CreateSolidColorBrush(&d2d_color(0.0, 0.0, 0.0, 0.78), None)
+        .ok()?;
+    let pill_border = target
+        .CreateSolidColorBrush(&d2d_color(1.0, 1.0, 1.0, 0.22), None)
+        .ok()?;
+    let pill_fmt = d2d
+        .create_text_format("Microsoft YaHei UI", 12.0, DWRITE_FONT_WEIGHT_MEDIUM)
+        .ok();
+
+    Some(CachedResources {
+        target,
+        desktop_bmp,
+        scrim_brush,
+        inner_brush,
+        accent_brush,
+        white_brush,
+        pill_bg,
+        pill_border,
+        pill_fmt,
+    })
+}
+
+fn rgba_to_bgra_opaque(rgba: &[u8]) -> Vec<u8> {
+    let mut out = vec![255u8; rgba.len()];
+    for (src, dst) in rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(out.as_chunks_mut::<4>().0.iter_mut())
+    {
+        dst[0] = src[2];
+        dst[1] = src[1];
+        dst[2] = src[0];
+        dst[3] = 255;
+    }
+    out
 }
 
 fn active_selection_rect(st: &SelectionShared) -> Option<Rect> {
@@ -199,21 +320,13 @@ fn active_selection_rect(st: &SelectionShared) -> Option<Rect> {
     Some(Rect::new(x, y, w, h))
 }
 
-fn render_all(shared: &Rc<RefCell<SelectionShared>>) {
-    let st = shared.borrow();
+fn invalidate_dirty_surfaces(shared: &Rc<RefCell<SelectionShared>>) {
+    let mut st = shared.borrow_mut();
     if !st.active {
         return;
     }
     let global_rect = active_selection_rect(&st).filter(|r| r.width > 1.0 && r.height > 1.0);
-    let hint_text = st.hint_label.clone();
-    let d2d = Rc::clone(&st.d2d);
-
-    for (idx, surf) in st.surfaces.iter().enumerate() {
-        let win_x = surf.bounds.min_x().round() as i32;
-        let win_y = surf.bounds.min_y().round() as i32;
-        let win_w = surf.bounds.width.round().max(1.0) as i32;
-        let win_h = surf.bounds.height.round().max(1.0) as i32;
-
+    for surf in &mut st.surfaces {
         let local_rect = global_rect.and_then(|gr| {
             let clipped = gr.intersection(surf.bounds)?;
             Some(Rect::new(
@@ -223,142 +336,235 @@ fn render_all(shared: &Rc<RefCell<SelectionShared>>) {
                 clipped.height,
             ))
         });
-
-        let _ = d2d.update_layered_d2d(surf.hwnd, win_x, win_y, win_w, win_h, 255, |target| unsafe {
-            let scrim = target.CreateSolidColorBrush(&d2d_color(0.0, 0.0, 0.0, 0.24), None)?;
-            let fw = win_w as f32;
-            let fh = win_h as f32;
-
-            if let Some(lr) = local_rect {
-                let l = lr.min_x() as f32;
-                let t = lr.min_y() as f32;
-                let r = lr.max_x() as f32;
-                let b = lr.max_y() as f32;
-
-                // Top, bottom, left, right scrim bands around clear selection punch-out
-                if t > 0.0 {
-                    target.FillRectangle(&D2D_RECT_F { left: 0.0, top: 0.0, right: fw, bottom: t }, &scrim);
-                }
-                if b < fh {
-                    target.FillRectangle(&D2D_RECT_F { left: 0.0, top: b, right: fw, bottom: fh }, &scrim);
-                }
-                if l > 0.0 {
-                    target.FillRectangle(&D2D_RECT_F { left: 0.0, top: t, right: l, bottom: b }, &scrim);
-                }
-                if r < fw {
-                    target.FillRectangle(&D2D_RECT_F { left: r, top: t, right: fw, bottom: b }, &scrim);
-                }
-
-                // Inner crisp white border
-                let inner_brush = target.CreateSolidColorBrush(&d2d_color(1.0, 1.0, 1.0, 0.65), None)?;
-                target.DrawRectangle(
-                    &D2D_RECT_F {
-                        left: l + 0.75,
-                        top: t + 0.75,
-                        right: (r - 0.75).max(l + 1.0),
-                        bottom: (b - 0.75).max(t + 1.0),
-                    },
-                    &inner_brush,
-                    1.0,
-                    None,
-                );
-
-                // Accent outer border
-                let accent = target.CreateSolidColorBrush(&d2d_color(0.15, 0.45, 0.96, 0.96), None)?;
-                target.DrawRectangle(&D2D_RECT_F { left: l, top: t, right: r, bottom: b }, &accent, 1.5, None);
-
-                // 4 corner brackets
-                let arm = 10.0_f32.min((r - l).min(b - t) * 0.3);
-                if arm >= 3.0 {
-                    let white = target.CreateSolidColorBrush(&d2d_color(1.0, 1.0, 1.0, 1.0), None)?;
-                    let sw = 2.5;
-                    let draw_corner = |p1x: f32, p1y: f32, cx: f32, cy: f32, p2x: f32, p2y: f32| {
-                        target.DrawLine(
-                            windows::Win32::Graphics::Direct2D::Common::D2D_POINT_2F { x: p1x, y: p1y },
-                            windows::Win32::Graphics::Direct2D::Common::D2D_POINT_2F { x: cx, y: cy },
-                            &white,
-                            sw,
-                            None,
-                        );
-                        target.DrawLine(
-                            windows::Win32::Graphics::Direct2D::Common::D2D_POINT_2F { x: cx, y: cy },
-                            windows::Win32::Graphics::Direct2D::Common::D2D_POINT_2F { x: p2x, y: p2y },
-                            &white,
-                            sw,
-                            None,
-                        );
-                    };
-                    draw_corner(l, t + arm, l, t, l + arm, t);
-                    draw_corner(r - arm, t, r, t, r, t + arm);
-                    draw_corner(l, b - arm, l, b, l + arm, b);
-                    draw_corner(r - arm, b, r, b, r, b - arm);
-                }
-
-                let dim_text = format!("{} × {}", lr.width.round() as i32, lr.height.round() as i32);
-                draw_pill(target, &d2d, &dim_text, l, b + 8.0, fw, fh, false)?;
-            } else {
-                target.FillRectangle(&D2D_RECT_F { left: 0.0, top: 0.0, right: fw, bottom: fh }, &scrim);
-                if idx == 0 {
-                    draw_pill(target, &d2d, &hint_text, fw * 0.5, fh * 0.5 - 60.0, fw, fh, true)?;
-                }
+        if local_rect != surf.last_local_rect {
+            surf.last_local_rect = local_rect;
+            unsafe {
+                let _ = InvalidateRect(surf.hwnd, None, false);
             }
-            Ok(())
-        });
+        }
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+unsafe fn paint_surface(shared: &Rc<RefCell<SelectionShared>>, hwnd: HWND) {
+    let mut ps = PAINTSTRUCT::default();
+    BeginPaint(hwnd, &mut ps);
+
+    let st = shared.borrow();
+    if !st.active {
+        let _ = EndPaint(hwnd, &ps);
+        return;
+    }
+    let Some(idx) = st.surfaces.iter().position(|s| s.hwnd == hwnd) else {
+        let _ = EndPaint(hwnd, &ps);
+        return;
+    };
+    let surf = &st.surfaces[idx];
+    let Some(gpu) = surf.gpu.as_ref() else {
+        let _ = EndPaint(hwnd, &ps);
+        return;
+    };
+
+    let fw = surf.bounds.width.round().max(1.0) as f32;
+    let fh = surf.bounds.height.round().max(1.0) as f32;
+    let full_rect = D2D_RECT_F {
+        left: 0.0,
+        top: 0.0,
+        right: fw,
+        bottom: fh,
+    };
+
+    let global_rect = active_selection_rect(&st).filter(|r| r.width > 1.0 && r.height > 1.0);
+    let local_rect = global_rect.and_then(|gr| {
+        let clipped = gr.intersection(surf.bounds)?;
+        Some(Rect::new(
+            clipped.min_x() - surf.bounds.min_x(),
+            clipped.min_y() - surf.bounds.min_y(),
+            clipped.width,
+            clipped.height,
+        ))
+    });
+
+    let target = &gpu.target;
+    target.BeginDraw();
+    if let Some(ref bmp) = gpu.desktop_bmp {
+        target.DrawBitmap(
+            bmp,
+            Some(&full_rect),
+            1.0,
+            D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
+            None,
+        );
+    } else {
+        target.Clear(Some(&d2d_color(0.08, 0.08, 0.10, 1.0)));
+    }
+
+    if let Some(lr) = local_rect {
+        let l = lr.min_x() as f32;
+        let t = lr.min_y() as f32;
+        let r = lr.max_x() as f32;
+        let b = lr.max_y() as f32;
+
+        if t > 0.0 {
+            target.FillRectangle(
+                &D2D_RECT_F {
+                    left: 0.0,
+                    top: 0.0,
+                    right: fw,
+                    bottom: t,
+                },
+                &gpu.scrim_brush,
+            );
+        }
+        if b < fh {
+            target.FillRectangle(
+                &D2D_RECT_F {
+                    left: 0.0,
+                    top: b,
+                    right: fw,
+                    bottom: fh,
+                },
+                &gpu.scrim_brush,
+            );
+        }
+        if l > 0.0 {
+            target.FillRectangle(
+                &D2D_RECT_F {
+                    left: 0.0,
+                    top: t,
+                    right: l,
+                    bottom: b,
+                },
+                &gpu.scrim_brush,
+            );
+        }
+        if r < fw {
+            target.FillRectangle(
+                &D2D_RECT_F {
+                    left: r,
+                    top: t,
+                    right: fw,
+                    bottom: b,
+                },
+                &gpu.scrim_brush,
+            );
+        }
+
+        target.DrawRectangle(
+            &D2D_RECT_F {
+                left: l + 0.75,
+                top: t + 0.75,
+                right: (r - 0.75).max(l + 1.0),
+                bottom: (b - 0.75).max(t + 1.0),
+            },
+            &gpu.inner_brush,
+            1.0,
+            None,
+        );
+        target.DrawRectangle(
+            &D2D_RECT_F {
+                left: l,
+                top: t,
+                right: r,
+                bottom: b,
+            },
+            &gpu.accent_brush,
+            1.5,
+            None,
+        );
+
+        let arm = 10.0_f32.min((r - l).min(b - t) * 0.3);
+        if arm >= 3.0 {
+            let sw = 2.5;
+            let draw_corner = |p1x: f32, p1y: f32, cx: f32, cy: f32, p2x: f32, p2y: f32| {
+                target.DrawLine(
+                    D2D_POINT_2F { x: p1x, y: p1y },
+                    D2D_POINT_2F { x: cx, y: cy },
+                    &gpu.white_brush,
+                    sw,
+                    None,
+                );
+                target.DrawLine(
+                    D2D_POINT_2F { x: cx, y: cy },
+                    D2D_POINT_2F { x: p2x, y: p2y },
+                    &gpu.white_brush,
+                    sw,
+                    None,
+                );
+            };
+            draw_corner(l, t + arm, l, t, l + arm, t);
+            draw_corner(r - arm, t, r, t, r, t + arm);
+            draw_corner(l, b - arm, l, b, l + arm, b);
+            draw_corner(r - arm, b, r, b, r, b - arm);
+        }
+
+        let dim_text = format!("{} × {}", lr.width.round() as i32, lr.height.round() as i32);
+        draw_pill(gpu, &dim_text, l, b + 8.0, fw, fh, false);
+    } else {
+        target.FillRectangle(&full_rect, &gpu.scrim_brush);
+        if idx == 0 && global_rect.is_none() {
+            draw_pill(gpu, &st.hint_label, fw * 0.5, fh * 0.5 - 60.0, fw, fh, true);
+        }
+    }
+
+    let _ = target.EndDraw(None, None);
+    let _ = EndPaint(hwnd, &ps);
+}
+
 unsafe fn draw_pill(
-    target: &windows::Win32::Graphics::Direct2D::ID2D1DCRenderTarget,
-    d2d: &D2DResources,
+    gpu: &CachedResources,
     text: &str,
     anchor_x: f32,
     anchor_y: f32,
     bounds_w: f32,
     bounds_h: f32,
     centered: bool,
-) -> Result<(), windows::core::Error> {
-    let Ok(fmt) = d2d.create_text_format("Microsoft YaHei UI", 12.0, DWRITE_FONT_WEIGHT_MEDIUM) else {
-        return Ok(());
+) {
+    let Some(ref fmt) = gpu.pill_fmt else {
+        return;
     };
-    let text_w = (text.chars().count() as f32 * 10.5 + 8.0).clamp(40.0, 420.0);
-    let measured_h = (d2d.measure_text_height(text, text_w, &fmt) as f32).max(16.0);
-    let pill_w = (text_w + 16.0).min(bounds_w - 20.0);
-    let pill_h = measured_h + 10.0;
+    let text_w = (text.chars().count() as f32 * 9.5 + 10.0).clamp(48.0, 420.0);
+    let pill_w = (text_w + 14.0).min(bounds_w - 20.0);
+    let pill_h = 26.0_f32;
 
-    let mut x = if centered { anchor_x - pill_w * 0.5 } else { anchor_x };
+    let x = if centered {
+        anchor_x - pill_w * 0.5
+    } else {
+        anchor_x
+    }
+    .clamp(10.0, (bounds_w - pill_w - 10.0).max(10.0));
     let mut y = anchor_y;
     if y + pill_h > bounds_h - 10.0 {
         y = (anchor_y - pill_h - 22.0).max(10.0);
     }
-    x = x.clamp(10.0, (bounds_w - pill_w - 10.0).max(10.0));
 
     let rr = D2D1_ROUNDED_RECT {
-        rect: D2D_RECT_F { left: x, top: y, right: x + pill_w, bottom: y + pill_h },
+        rect: D2D_RECT_F {
+            left: x,
+            top: y,
+            right: x + pill_w,
+            bottom: y + pill_h,
+        },
         radiusX: 7.0,
         radiusY: 7.0,
     };
-    let bg = target.CreateSolidColorBrush(&d2d_color(0.0, 0.0, 0.0, 0.78), None)?;
-    let border = target.CreateSolidColorBrush(&d2d_color(1.0, 1.0, 1.0, 0.22), None)?;
-    let white = target.CreateSolidColorBrush(&d2d_color(1.0, 1.0, 1.0, 1.0), None)?;
-    target.FillRoundedRectangle(&rr, &bg);
-    target.DrawRoundedRectangle(&rr, &border, 0.75, None);
+    gpu.target.FillRoundedRectangle(&rr, &gpu.pill_bg);
+    gpu.target
+        .DrawRoundedRectangle(&rr, &gpu.pill_border, 0.75, None);
 
     let wide: Vec<u16> = OsStr::new(text).encode_wide().collect();
-    target.DrawText(
+    gpu.target.DrawText(
         &wide,
-        &fmt,
+        fmt,
         &D2D_RECT_F {
             left: x + 10.0,
-            top: y + 5.0,
-            right: x + pill_w - 8.0,
-            bottom: y + pill_h - 4.0,
+            top: y + 4.5,
+            right: x + pill_w - 6.0,
+            bottom: y + pill_h - 2.0,
         },
-        &white,
-        windows::Win32::Graphics::Direct2D::D2D1_DRAW_TEXT_OPTIONS_CLIP,
-        super::d2d::d2d_measuring_mode(),
+        &gpu.white_brush,
+        D2D1_DRAW_TEXT_OPTIONS_CLIP,
+        d2d_measuring_mode(),
     );
-    Ok(())
 }
 
 unsafe extern "system" fn select_wnd_proc(
@@ -388,6 +594,17 @@ unsafe extern "system" fn select_wnd_proc(
 
     match msg {
         WM_ERASEBKGND => LRESULT(1),
+        WM_SETCURSOR => {
+            if let Some(cur) = _keep.borrow().cross_cursor {
+                SetCursor(cur);
+                return LRESULT(1);
+            }
+            DefWindowProcW(hwnd, msg, wparam, lparam)
+        }
+        WM_PAINT => {
+            paint_surface(&_keep, hwnd);
+            LRESULT(0)
+        }
         WM_KEYDOWN => {
             if wparam.0 == VK_ESCAPE.0 as usize {
                 let cb = _keep.borrow_mut().callback.take();
@@ -408,27 +625,21 @@ unsafe extern "system" fn select_wnd_proc(
         }
         WM_LBUTTONDOWN => {
             let pt = client_to_screen(lparam);
-            if let Ok(cur) = LoadCursorW(None, IDC_CROSS) {
-                SetCursor(cur);
-            }
             SetCapture(hwnd);
             {
                 let mut st = _keep.borrow_mut();
                 st.anchor_screen = Some(pt);
                 st.current_screen = Some(pt);
             }
-            render_all(&_keep);
+            invalidate_dirty_surfaces(&_keep);
             LRESULT(0)
         }
         WM_MOUSEMOVE => {
-            if let Ok(cur) = LoadCursorW(None, IDC_CROSS) {
-                SetCursor(cur);
-            }
             let has_anchor = _keep.borrow().anchor_screen.is_some();
             if has_anchor {
                 let pt = client_to_screen(lparam);
                 _keep.borrow_mut().current_screen = Some(pt);
-                render_all(&_keep);
+                invalidate_dirty_surfaces(&_keep);
             }
             LRESULT(0)
         }
@@ -442,16 +653,15 @@ unsafe extern "system" fn select_wnd_proc(
             };
             let valid = rect.filter(|r| r.width >= 24.0 && r.height >= 16.0);
             if let Some(rect) = valid {
-                // Hide all scrim windows first and wait 55ms so DWM clears the scrim before capture.
                 {
                     let mut st = _keep.borrow_mut();
                     st.active = false;
                     st.pending_rect = Some(rect);
                 }
                 for surf in &_keep.borrow().surfaces {
-                    let _ = ShowWindow(surf.hwnd, windows::Win32::UI::WindowsAndMessaging::SW_HIDE);
+                    let _ = ShowWindow(surf.hwnd, SW_HIDE);
                 }
-                let _ = SetTimer(hwnd, SETTLE_TIMER_ID, 55, None);
+                let _ = SetTimer(hwnd, SETTLE_TIMER_ID, 20, None);
             } else {
                 let cb = _keep.borrow_mut().callback.take();
                 cleanup_windows(&_keep);
@@ -499,6 +709,3 @@ unsafe fn cleanup_windows(shared: &Rc<RefCell<SelectionShared>>) {
         let _ = DestroyWindow(surf.hwnd);
     }
 }
-
-#[allow(dead_code)]
-fn _pcwstr_unused(_: PCWSTR) {}
