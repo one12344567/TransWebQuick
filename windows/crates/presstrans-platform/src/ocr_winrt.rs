@@ -1,0 +1,92 @@
+use presstrans_core::{Point, Rect, RgbaImage};
+use windows::core::HSTRING;
+use windows::Globalization::Language;
+use windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap};
+use windows::Media::Ocr::OcrEngine;
+use windows::Storage::Streams::DataWriter;
+use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
+
+/// Recognizes the word and surrounding line under `point` inside a local screen `region` using WinRT OCR.
+pub fn recognize_word_at_point(
+    image: &RgbaImage,
+    region: Rect,
+    point: Point,
+) -> Option<(String, String, Rect)> {
+    if !image.is_valid() || region.width <= 0.0 || region.height <= 0.0 {
+        return None;
+    }
+
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let res = recognize_inner(image, region, point);
+        CoUninitialize();
+        res
+    }
+}
+
+fn recognize_inner(
+    image: &RgbaImage,
+    region: Rect,
+    point: Point,
+) -> Option<(String, String, Rect)> {
+    let writer = DataWriter::new().ok()?;
+    writer.WriteBytes(&image.data).ok()?;
+    let buffer = writer.DetachBuffer().ok()?;
+
+    let bitmap = SoftwareBitmap::CreateCopyFromBuffer(
+        &buffer,
+        BitmapPixelFormat::Rgba8,
+        image.width as i32,
+        image.height as i32,
+    )
+    .ok()?;
+
+    let engine = OcrEngine::TryCreateFromUserProfileLanguages()
+        .ok()
+        .or_else(|| {
+            Language::CreateLanguage(&HSTRING::from("en-US"))
+                .ok()
+                .and_then(|lang| OcrEngine::TryCreateFromLanguage(&lang).ok())
+        })?;
+
+    let result = engine.RecognizeAsync(&bitmap).ok()?.get().ok()?;
+    let lines = result.Lines().ok()?;
+
+    let scale_x = image.width as f64 / region.width;
+    let scale_y = image.height as f64 / region.height;
+    let img_pt = Point::new(
+        (point.x - region.min_x()) * scale_x,
+        (point.y - region.min_y()) * scale_y,
+    );
+
+    for line_idx in 0..lines.Size().ok()? {
+        let line = lines.GetAt(line_idx).ok()?;
+        let line_text = line.Text().ok()?.to_string();
+        let words = line.Words().ok()?;
+        for word_idx in 0..words.Size().ok()? {
+            let word = words.GetAt(word_idx).ok()?;
+            let rect = word.BoundingRect().ok()?;
+            let img_rect = Rect::new(
+                rect.X as f64,
+                rect.Y as f64,
+                rect.Width as f64,
+                rect.Height as f64,
+            );
+            if img_rect.inset_by(-3.0, -3.0).contains_point(img_pt) {
+                let text = word.Text().ok()?.to_string();
+                if text.trim().is_empty() {
+                    continue;
+                }
+                let screen_rect = Rect::new(
+                    region.min_x() + img_rect.min_x() / scale_x,
+                    region.min_y() + img_rect.min_y() / scale_y,
+                    img_rect.width / scale_x,
+                    img_rect.height / scale_y,
+                );
+                return Some((text, line_text, screen_rect));
+            }
+        }
+    }
+
+    None
+}
