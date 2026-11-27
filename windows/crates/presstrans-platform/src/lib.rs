@@ -5,6 +5,7 @@ pub mod credentials;
 pub mod dpi;
 pub mod hooks;
 pub mod hotkey;
+pub mod ocr_region;
 pub mod ocr_winrt;
 pub mod preferences;
 pub mod screen_capture;
@@ -24,6 +25,10 @@ pub use hooks::{
 pub use hotkey::{
     register_default_hotkeys, unregister_all, HotkeyStatus, HOTKEY_POINTER, HOTKEY_REGION,
     HOTKEY_SELECTION,
+};
+pub use ocr_region::{
+    apply_sampled_colors, crop_rgba, encode_jpeg_data_url, infer_theme, recognize_region,
+    recognize_region_with_backend, RegionOcrBackend, WinRtRegionOcr,
 };
 pub use ocr_winrt::recognize_word_at_point;
 pub use preferences::{
@@ -94,5 +99,37 @@ mod tests {
             assert_eq!(img.width, 16);
             assert_eq!(img.height, 16);
         }
+    }
+
+    #[test]
+    fn region_crop_and_jpeg_data_url_and_ocr_pipeline() {
+        struct MockBackend;
+        impl RegionOcrBackend for MockBackend {
+            fn extract_lines(
+                &self,
+                _image: &presstrans_core::RgbaImage,
+                _canvas_size: presstrans_core::Size,
+            ) -> Vec<presstrans_core::RawLine> {
+                vec![presstrans_core::RawLine::new(
+                    presstrans_core::NormalizedBox::new(50, 60, 400, 90),
+                    "Quick Start",
+                )]
+            }
+        }
+
+        let img = presstrans_core::RgbaImage::new(64, 48, [245, 245, 245, 255]);
+        let cropped = crop_rgba(&img, 10, 8, 24, 16).unwrap();
+        assert_eq!((cropped.width, cropped.height), (24, 16));
+
+        let url = encode_jpeg_data_url(&img, 1536, 85).unwrap();
+        assert!(url.starts_with("data:image/jpeg;base64,"));
+
+        let doc = recognize_region_with_backend(
+            &MockBackend,
+            &img,
+            presstrans_core::Size::new(320.0, 240.0),
+        );
+        assert_eq!(doc.blocks.len(), 1);
+        assert_eq!(doc.blocks[0].source, "Quick Start");
     }
 }

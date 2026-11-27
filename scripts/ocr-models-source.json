@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "description": "Optional PP-OCRv4 mobile ONNX models for offline high-precision 4-corner rotated OCR upgrade",
+  "models": [
+    {
+      "name": "ch_PP-OCRv4_det_infer.onnx",
+      "role": "text_detection",
+      "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/master/onnx/PP-OCRv4/det/ch_PP-OCRv4_det_infer.onnx",
+      "sha256": null
+    },
+    {
+      "name": "ch_ppocr_mobile_v2.0_cls_infer.onnx",
+      "role": "direction_classification",
+      "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/master/onnx/PP-OCRv4/cls/ch_ppocr_mobile_v2.0_cls_infer.onnx",
+      "sha256": null
+    },
+    {
+      "name": "ch_PP-OCRv4_rec_infer.onnx",
+      "role": "text_recognition",
+      "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/master/onnx/PP-OCRv4/rec/ch_PP-OCRv4_rec_infer.onnx",
+      "sha256": null
+    }
+  ]
+}
