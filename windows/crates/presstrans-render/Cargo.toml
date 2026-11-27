@@ -6,3 +6,6 @@ license.workspace = true
 
 [dependencies]
 presstrans-core = { path = "../presstrans-core" }
+presstrans-platform = { path = "../presstrans-platform" }
+thiserror.workspace = true
+windows.workspace = true
