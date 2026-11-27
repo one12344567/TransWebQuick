@@ -16,5 +16,7 @@ native/.signing/
 windows/target/
 windows/build/
 windows/assets/dictionary.sqlite
+windows/assets/dictionary-info.json
+windows/assets/ECDICT-LICENSE.txt
 windows/assets/*.building
 windows/assets/models/

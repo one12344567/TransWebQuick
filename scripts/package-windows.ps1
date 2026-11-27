@@ -57,6 +57,10 @@ Copy-Item -Path $ExePath -Destination (Join-Path $StageDir "PressTrans.exe") -Fo
 $DictPath = Join-Path $WinRoot "assets\dictionary.sqlite"
 if (Test-Path $DictPath) {
     Copy-Item -Path $DictPath -Destination (Join-Path $StageDir "dictionary.sqlite") -Force
+    $DictLicense = Join-Path $WinRoot "assets\ECDICT-LICENSE.txt"
+    if (Test-Path $DictLicense) {
+        Copy-Item -Path $DictLicense -Destination (Join-Path $StageDir "ECDICT-LICENSE.txt") -Force
+    }
 } else {
     Write-Warning "Offline dictionary not found at $DictPath; portable package will omit dictionary.sqlite."
 }
@@ -92,7 +96,8 @@ if (-not $SkipInstaller) {
     } else {
         $Candidates = @(
             "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
-            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
+            "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
         )
         foreach ($cand in $Candidates) {
             if ($cand -and (Test-Path $cand)) {

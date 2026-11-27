@@ -11,6 +11,8 @@
   #define OutputDir "..\..\dist"
 #endif
 
+#define HasDictionary FileExists(SourceDir + "\dictionary.sqlite")
+
 [Setup]
 AppId={{8D6B7D92-4D5A-4B53-B6D7-F9C02F174B12}
 AppName=PressTrans
@@ -36,15 +38,33 @@ UninstallDisplayIcon={app}\PressTrans.exe
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+#if HasDictionary
+[Types]
+Name: "full"; Description: "Full installation (App + Offline Dictionary)"
+Name: "compact"; Description: "Compact installation (App only)"
+Name: "custom"; Description: "Custom installation"; Flags: iscustom
+
+[Components]
+Name: "core"; Description: "PressTrans Core Application"; Types: full compact custom; Flags: fixed
+Name: "dictionary"; Description: "Offline English-Chinese Dictionary (ECDICT)"; Types: full
+#endif
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 Name: "autostart"; Description: "Launch PressTrans automatically when Windows starts"; GroupDescription: "Startup:"
 
 [Files]
+#if HasDictionary
+Source: "{#SourceDir}\PressTrans.exe"; DestDir: "{app}"; Components: core; Flags: ignoreversion
+Source: "{#SourceDir}\dictionary.sqlite"; DestDir: "{app}"; Components: dictionary; Flags: ignoreversion
+Source: "{#SourceDir}\ECDICT-LICENSE.txt"; DestDir: "{app}"; Components: dictionary; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#SourceDir}\README.md"; DestDir: "{app}"; Components: core; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#SourceDir}\LICENSE"; DestDir: "{app}"; Components: core; Flags: ignoreversion skipifsourcedoesntexist
+#else
 Source: "{#SourceDir}\PressTrans.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\dictionary.sqlite"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#SourceDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#SourceDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+#endif
 
 [Icons]
 Name: "{group}\PressTrans"; Filename: "{app}\PressTrans.exe"
