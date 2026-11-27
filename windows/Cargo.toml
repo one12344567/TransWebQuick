@@ -1,0 +1,33 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/presstrans-core",
+    "crates/presstrans-platform",
+    "crates/presstrans-render",
+    "crates/presstrans-settings-ui",
+    "crates/presstrans-app",
+]
+
+[workspace.package]
+edition = "2021"
+version = "3.0.0"
+license = "MIT"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tokio-util = "0.7"
+unicode-segmentation = "1.12"
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+rayon = "1.10"
+regex = "1"
+thiserror = "2"

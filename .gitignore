@@ -13,3 +13,8 @@ native/build/
 native/Resources/dictionary.sqlite
 native/Resources/*.building
 native/.signing/
+windows/target/
+windows/build/
+windows/assets/dictionary.sqlite
+windows/assets/*.building
+windows/assets/models/

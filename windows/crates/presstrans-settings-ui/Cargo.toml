@@ -1,0 +1,10 @@
+[package]
+name = "presstrans-settings-ui"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+presstrans-core = { path = "../presstrans-core" }
+serde.workspace = true
+serde_json.workspace = true
