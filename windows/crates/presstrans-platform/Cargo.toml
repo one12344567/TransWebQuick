@@ -1,0 +1,9 @@
+[package]
+name = "presstrans-platform"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+presstrans-core = { path = "../presstrans-core" }
+thiserror.workspace = true

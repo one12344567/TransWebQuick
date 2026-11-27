@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://presstrans.local/schemas/region-layout-v1.schema.json",
+  "title": "RegionTranslationDocument",
+  "description": "Versioned wire protocol describing 1:1 spatially positioned text blocks inside a selected screen region.",
+  "type": "object",
+  "required": ["version", "mode", "canvas", "theme", "blocks"],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["local_ocr_preview", "mock_template", "text_llm", "vision_llm"]
+    },
+    "canvas": {
+      "type": "object",
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "number", "minimum": 0 },
+        "height": { "type": "number", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "theme": {
+      "type": "string",
+      "enum": ["light", "dark"]
+    },
+    "canvasBgHex": {
+      "type": ["string", "null"],
+      "pattern": "^#[0-9A-Fa-f]{6}$"
+    },
+    "bgUniformity": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "blocks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/LayoutTextBlock"
+      }
+    }
+  },
+  "$defs": {
+    "NormalizedBox": {
+      "type": "object",
+      "description": "Top-left normalized bounding box on a 0..1000 integer grid.",
+      "required": ["x", "y", "w", "h"],
+      "properties": {
+        "x": { "type": "integer", "minimum": 0, "maximum": 999 },
+        "y": { "type": "integer", "minimum": 0, "maximum": 999 },
+        "w": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "h": { "type": "integer", "minimum": 1, "maximum": 1000 }
+      },
+      "additionalProperties": false
+    },
+    "FontWeight": {
+      "type": "string",
+      "enum": ["regular", "medium", "semibold", "bold"]
+    },
+    "StyledRun": {
+      "type": "object",
+      "required": ["text", "weight"],
+      "properties": {
+        "text": { "type": "string" },
+        "weight": { "$ref": "#/$defs/FontWeight" },
+        "fgHex": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "LayoutTextBlock": {
+      "type": "object",
+      "required": [
+        "id",
+        "box",
+        "source",
+        "translation",
+        "align",
+        "weight",
+        "role",
+        "lines",
+        "isVertical",
+        "angleDeg",
+        "hasLeftIcon",
+        "isCodeIdentifier",
+        "concise",
+        "needsMathVLM"
+      ],
+      "properties": {
+        "id": { "type": "string" },
+        "box": { "$ref": "#/$defs/NormalizedBox" },
+        "source": { "type": "string" },
+        "styledSource": { "type": ["string", "null"] },
+        "translation": { "type": "string" },
+        "align": {
+          "type": "string",
+          "enum": ["leading", "center", "trailing"]
+        },
+        "weight": { "$ref": "#/$defs/FontWeight" },
+        "role": {
+          "type": "string",
+          "enum": ["heading", "body", "caption", "badge", "button"]
+        },
+        "lines": { "type": "integer", "minimum": 1 },
+        "bgHex": { "type": ["string", "null"] },
+        "fgHex": { "type": ["string", "null"] },
+        "fontPt": { "type": ["number", "null"] },
+        "clearance": {
+          "oneOf": [
+            { "$ref": "#/$defs/NormalizedBox" },
+            { "type": "null" }
+          ]
+        },
+        "isVertical": { "type": "boolean" },
+        "angleDeg": { "type": "number" },
+        "orientedWidthPt": { "type": ["number", "null"] },
+        "orientedHeightPt": { "type": ["number", "null"] },
+        "hasLeftIcon": { "type": "boolean" },
+        "isCodeIdentifier": { "type": "boolean" },
+        "concise": { "type": "boolean" },
+        "needsMathVLM": { "type": "boolean" },
+        "runs": {
+          "type": ["array", "null"],
+          "items": { "$ref": "#/$defs/StyledRun" }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
