@@ -6,7 +6,10 @@ use windows::Media::Ocr::OcrEngine;
 use windows::Storage::Streams::DataWriter;
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
 
-/// Recognizes the word and surrounding line under `point` inside a local screen `region` using WinRT OCR.
+use crate::ocr_region::prepare_winrt_image;
+
+/// Recognizes the word and surrounding line under `point` inside a local screen `region`.
+/// Prefers PP-OCRv5 ONNX when models are available, falling back to upscaled WinRT OCR.
 pub fn recognize_word_at_point(
     image: &RgbaImage,
     region: Rect,
@@ -14,6 +17,10 @@ pub fn recognize_word_at_point(
 ) -> Option<(String, String, Rect)> {
     if !image.is_valid() || region.width <= 0.0 || region.height <= 0.0 {
         return None;
+    }
+
+    if let Some(hit) = crate::ocr_paddle::recognize_word_at_point_paddle(image, region, point) {
+        return Some(hit);
     }
 
     unsafe {
@@ -29,25 +36,30 @@ fn recognize_inner(
     region: Rect,
     point: Point,
 ) -> Option<(String, String, Rect)> {
+    let (prepared, scale, pad) = prepare_winrt_image(image, 1024, 24)?;
+
     let writer = DataWriter::new().ok()?;
-    writer.WriteBytes(&image.data).ok()?;
+    writer.WriteBytes(&prepared.data).ok()?;
     let buffer = writer.DetachBuffer().ok()?;
 
     let bitmap = SoftwareBitmap::CreateCopyFromBuffer(
         &buffer,
         BitmapPixelFormat::Rgba8,
-        image.width as i32,
-        image.height as i32,
+        prepared.width as i32,
+        prepared.height as i32,
     )
     .ok()?;
 
-    let engine = OcrEngine::TryCreateFromUserProfileLanguages()
+    let engine = Language::CreateLanguage(&HSTRING::from("en-US"))
         .ok()
-        .or_else(|| {
-            Language::CreateLanguage(&HSTRING::from("en-US"))
-                .ok()
-                .and_then(|lang| OcrEngine::TryCreateFromLanguage(&lang).ok())
-        })?;
+        .and_then(|lang| {
+            if OcrEngine::IsLanguageSupported(&lang).ok() == Some(true) {
+                OcrEngine::TryCreateFromLanguage(&lang).ok()
+            } else {
+                None
+            }
+        })
+        .or_else(|| OcrEngine::TryCreateFromUserProfileLanguages().ok())?;
 
     let result = engine.RecognizeAsync(&bitmap).ok()?.get().ok()?;
     let lines = result.Lines().ok()?;
@@ -67,12 +79,12 @@ fn recognize_inner(
             let word = words.GetAt(word_idx).ok()?;
             let rect = word.BoundingRect().ok()?;
             let img_rect = Rect::new(
-                rect.X as f64,
-                rect.Y as f64,
-                rect.Width as f64,
-                rect.Height as f64,
+                (rect.X as f64 - pad) / scale,
+                (rect.Y as f64 - pad) / scale,
+                (rect.Width as f64) / scale,
+                (rect.Height as f64) / scale,
             );
-            if img_rect.inset_by(-3.0, -3.0).contains_point(img_pt) {
+            if img_rect.inset_by(-6.0, -6.0).contains_point(img_pt) {
                 let text = word.Text().ok()?.to_string();
                 if text.trim().is_empty() {
                     continue;

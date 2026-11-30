@@ -9,6 +9,31 @@ use super::RegionMathParser;
 
 static CODE_IDENT_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)+$").expect("valid regex"));
+static SCREAMING_SNAKE_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$").expect("valid regex"));
+static CAMEL_CASE_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[a-z]+[A-Z][A-Za-z0-9]*$").expect("valid regex"));
+static PASCAL_MULTI_HUMP_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*$").expect("valid regex"));
+static HEX_LITERAL_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^0[xX][0-9a-fA-F]+$").expect("valid regex"));
+static VERSION_TAG_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^v\d+\.\d+(?:\.\d+)?(?:-[A-Za-z0-9.]+)?$").expect("valid regex"));
+static CLI_FLAG_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^--?[A-Za-z][A-Za-z0-9_-]*(?:=[^\s]+)?$").expect("valid regex"));
+static DOTTED_CODE_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^[a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)+(?:\(\))?$").expect("valid regex")
+});
+static SHORT_INDEX_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^\([a-zA-Z0-9]{1,3}\)$").expect("valid regex"));
+static CITE_BRACKET_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^\[\d+(?:\s*[-,–]\s*\d+)*\]$").expect("valid regex"));
+static TECH_UNIT_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"^(?:\d+(?:\.\d+)?\s*(?:ms|us|µs|ns|Hz|kHz|MHz|GHz|B|KB|MB|GB|TB|KiB|MiB|GiB|px|pt|dp|sp|em|rem|fps|bps|kbps|Mbps|Gbps|-bit)|\d+(?:\.\d+)?[eE][+-]?\d+|\d+(?:\.\d+)?[BMKT]|\d+(?:\.\d+)?x)$",
+    )
+    .expect("valid regex")
+});
 static PURE_CELL_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^[\d\.\-\+%~≈≤≥<>]+\s*(?:\([Δ∆A4]\s*=\s*[\d\.]+\))?$").expect("valid regex")
 });
@@ -384,11 +409,55 @@ impl RegionBlockMerger {
         let trimmed = text.trim();
         if trimmed.is_empty()
             || trimmed.chars().any(char::is_whitespace)
-            || (!trimmed.contains('_') && !trimmed.contains('-'))
+            || trimmed.chars().any(Self::is_cjk)
         {
             return false;
         }
-        CODE_IDENT_RE.is_match(trimmed)
+        if CODE_IDENT_RE.is_match(trimmed)
+            || SCREAMING_SNAKE_RE.is_match(trimmed)
+            || CAMEL_CASE_RE.is_match(trimmed)
+            || PASCAL_MULTI_HUMP_RE.is_match(trimmed)
+            || HEX_LITERAL_RE.is_match(trimmed)
+            || VERSION_TAG_RE.is_match(trimmed)
+            || CLI_FLAG_RE.is_match(trimmed)
+            || DOTTED_CODE_RE.is_match(trimmed)
+        {
+            return true;
+        }
+        if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
+            return true;
+        }
+        if trimmed.contains("::")
+            && trimmed
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | ':'))
+        {
+            return true;
+        }
+        let looks_like_path = trimmed.starts_with("./")
+            || trimmed.starts_with("../")
+            || trimmed.starts_with('/')
+            || trimmed.contains('\\')
+            || trimmed.matches('/').count() >= 2
+            || (trimmed.contains('/') && trimmed.contains('.'));
+        looks_like_path
+            && trimmed.chars().any(|c| c.is_ascii_alphabetic())
+            && trimmed
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '\\' | '.' | '_' | '-' | ':' | '~'))
+    }
+
+    fn is_math_or_greek_char(c: char) -> bool {
+        let cp = c as u32;
+        (0x0370..=0x03FF).contains(&cp)
+            || matches!(
+                c,
+                'ℝ' | 'ℕ' | 'ℤ' | 'ℚ' | 'ℂ' | '𝔼' | 'ℙ' | '∑' | '∏' | '∫' | '∂' | '∇'
+                    | '√' | '±' | '∓' | '×' | '÷' | '∩' | '∪' | '∀' | '∃' | '∄' | '∞'
+                    | '∝' | '≡' | '∼' | '≈' | '≠' | '≤' | '≥' | '∈' | '∉' | '⊂' | '⊆'
+                    | '⊃' | '⊇' | '→' | '←' | '↔' | '⇒' | '⇐' | '⇔' | '⟨' | '⟩' | '‖'
+                    | '·' | '−'
+            )
     }
 
     pub fn is_pure_math_or_numeric(text: &str) -> bool {
@@ -399,7 +468,11 @@ impl RegionBlockMerger {
         if trimmed.is_empty() {
             return false;
         }
-        if PURE_CELL_RE.is_match(trimmed) {
+        if PURE_CELL_RE.is_match(trimmed)
+            || SHORT_INDEX_RE.is_match(trimmed)
+            || CITE_BRACKET_RE.is_match(trimmed)
+            || TECH_UNIT_RE.is_match(trimmed)
+        {
             return true;
         }
         if !trimmed.chars().any(char::is_whitespace)
@@ -410,20 +483,69 @@ impl RegionBlockMerger {
         {
             return true;
         }
-        if trimmed.contains('=') && trimmed.chars().count() <= 26 {
-            let math_tokens: HashSet<&'static str> = [
-                "fenc", "jenc", "ptime", "penv", "nsat", "kmax", "rgold", "rchosen", "ee", "xt",
-                "et",
-            ]
-            .into_iter()
-            .collect();
-            let has_prose_word = trimmed
-                .split(|c: char| !c.is_alphabetic())
-                .filter(|w| !w.is_empty())
-                .map(str::to_lowercase)
-                .any(|w| w.chars().count() >= 4 && !math_tokens.contains(w.as_str()));
-            if !has_prose_word {
-                return true;
+        // Standalone LaTeX math block covering the full trimmed string.
+        if (trimmed.starts_with("$$")
+            && trimmed.ends_with("$$")
+            && trimmed.len() > 4
+            && !trimmed[2..trimmed.len() - 2].contains("$$"))
+            || (trimmed.starts_with('$')
+                && trimmed.ends_with('$')
+                && trimmed.len() > 2
+                && !trimmed[1..trimmed.len() - 1].contains('$'))
+            || (trimmed.starts_with("\\(")
+                && trimmed.ends_with("\\)")
+                && trimmed.len() > 4
+                && !trimmed[2..trimmed.len() - 2].contains("\\)"))
+            || (trimmed.starts_with("\\[")
+                && trimmed.ends_with("\\]")
+                && trimmed.len() > 4
+                && !trimmed[2..trimmed.len() - 2].contains("\\]"))
+        {
+            return true;
+        }
+
+        if trimmed.chars().count() <= 180 && !trimmed.chars().any(Self::is_cjk) {
+            let has_math_syntax = trimmed.chars().any(|c| {
+                matches!(
+                    c,
+                    '=' | '^' | '_' | '\\' | '+' | '<' | '>' | '{' | '}' | '∑' | '∏' | '∫'
+                        | '∂' | '∇' | '√' | '±' | '∓' | '×' | '÷' | '∩' | '∪' | '∀' | '∃'
+                        | '∄' | '∞' | '∝' | '≡' | '∼' | '≈' | '≠' | '≤' | '≥' | '∈' | '∉'
+                        | '⊂' | '⊆' | '⊃' | '⊇' | '→' | '←' | '↔' | '⇒' | '⇔' | '|'
+                ) || Self::is_math_or_greek_char(c)
+            }) || {
+                let bytes = trimmed.as_bytes();
+                bytes.windows(2).any(|w| {
+                    w[0].is_ascii_alphabetic() && (w[1] == b'(' || w[1] == b'[')
+                })
+            };
+
+            if has_math_syntax {
+                let math_tokens: HashSet<&'static str> = [
+                    "sin", "cos", "tan", "cot", "sec", "csc", "arcsin", "arccos", "arctan",
+                    "sinh", "cosh", "tanh", "log", "exp", "lim", "max", "min", "sup", "inf",
+                    "arg", "argmax", "argmin", "softmax", "softmin", "sigmoid", "relu", "gelu",
+                    "silu", "norm", "det", "dim", "ker", "rank", "diag", "mod", "gcd", "lcm",
+                    "var", "cov", "std", "mean", "prob", "loss", "sgn", "sign", "const", "def",
+                    "grad", "span", "supp", "dom", "iff", "frac", "sqrt", "sum", "prod", "int",
+                    "mathbf", "mathrm", "mathcal", "mathbb", "text", "tilde", "bar", "hat", "vec",
+                    "left", "right", "cdot", "times", "approx", "leq", "geq", "neq", "infty",
+                    "partial", "nabla", "forall", "exists", "alpha", "beta", "gamma", "delta",
+                    "epsilon", "theta", "lambda", "sigma", "omega", "phi", "psi", "tau", "rho",
+                    "eta", "zeta", "kappa", "fenc", "jenc", "ptime", "penv", "nsat", "kmax",
+                    "rgold", "rchosen", "chosen", "gold", "time", "env",
+                ]
+                .into_iter()
+                .collect();
+                let has_prose_word = trimmed
+                    .split(|c: char| !c.is_alphabetic())
+                    .filter(|w| !w.is_empty())
+                    .filter(|w| !w.chars().all(Self::is_math_or_greek_char))
+                    .map(str::to_lowercase)
+                    .any(|w| w.chars().count() >= 3 && !math_tokens.contains(w.as_str()));
+                if !has_prose_word {
+                    return true;
+                }
             }
         }
         false
@@ -1479,6 +1601,8 @@ impl RegionLayoutSolver {
             b.is_vertical
                 || b.angle_deg.abs() > 4.0
                 || b.has_left_icon
+                || b.is_code_identifier
+                || RegionBlockMerger::is_pure_math_or_numeric(&b.source)
                 || b.role == BlockRole::Button
                 || b.role == BlockRole::Badge
                 || b.source.ends_with("...")

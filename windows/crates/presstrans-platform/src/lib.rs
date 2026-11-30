@@ -5,6 +5,7 @@ pub mod credentials;
 pub mod dpi;
 pub mod hooks;
 pub mod hotkey;
+pub mod ocr_paddle;
 pub mod ocr_region;
 pub mod ocr_winrt;
 pub mod preferences;
@@ -26,6 +27,7 @@ pub use hotkey::{
     register_default_hotkeys, unregister_all, HotkeyStatus, HOTKEY_POINTER, HOTKEY_REGION,
     HOTKEY_SELECTION,
 };
+pub use ocr_paddle::{resolve_ocr_model_dir, PaddleRegionOcr};
 pub use ocr_region::{
     apply_sampled_colors, crop_rgba, encode_jpeg_data_url, infer_theme, recognize_region,
     recognize_region_with_backend, RegionOcrBackend, WinRtRegionOcr,
@@ -131,5 +133,117 @@ mod tests {
         );
         assert_eq!(doc.blocks.len(), 1);
         assert_eq!(doc.blocks[0].source, "Quick Start");
+    }
+
+    fn render_gdi_text_rgba(text: &str, width: i32, height: i32) -> presstrans_core::RgbaImage {
+        use std::ffi::OsStr;
+        use std::os::windows::ffi::OsStrExt;
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::Graphics::Gdi::{
+            CreateCompatibleDC, CreateDIBSection, CreateFontW, DeleteDC, DeleteObject, GetDC,
+            PatBlt, ReleaseDC, SelectObject, SetBkMode, SetTextColor, TextOutW, BITMAPINFO,
+            BITMAPINFOHEADER, BI_RGB, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET,
+            DIB_RGB_COLORS, FF_SWISS, OUT_DEFAULT_PRECIS, TRANSPARENT, WHITENESS,
+        };
+
+        unsafe {
+            let screen_dc = GetDC(HWND::default());
+            let mem_dc = CreateCompatibleDC(screen_dc);
+            let bmi = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER {
+                    biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                    biWidth: width,
+                    biHeight: -height,
+                    biPlanes: 1,
+                    biBitCount: 32,
+                    biCompression: BI_RGB.0,
+                    ..Default::default()
+                },
+                ..Default::default()
+            };
+            let mut bits: *mut core::ffi::c_void = std::ptr::null_mut();
+            let hbmp =
+                CreateDIBSection(mem_dc, &bmi, DIB_RGB_COLORS, &mut bits, None, 0).unwrap();
+            let old_bmp = SelectObject(mem_dc, hbmp);
+            let _ = PatBlt(mem_dc, 0, 0, width, height, WHITENESS);
+
+            let face: Vec<u16> = OsStr::new("Segoe UI").encode_wide().chain([0]).collect();
+            let hfont = CreateFontW(
+                36,
+                0,
+                0,
+                0,
+                600,
+                0,
+                0,
+                0,
+                DEFAULT_CHARSET.0 as u32,
+                OUT_DEFAULT_PRECIS.0 as u32,
+                CLIP_DEFAULT_PRECIS.0 as u32,
+                CLEARTYPE_QUALITY.0 as u32,
+                FF_SWISS.0 as u32,
+                windows::core::PCWSTR(face.as_ptr()),
+            );
+            let old_font = SelectObject(mem_dc, hfont);
+            SetBkMode(mem_dc, TRANSPARENT);
+            SetTextColor(mem_dc, windows::Win32::Foundation::COLORREF(0x0011_1111));
+            let wide_text: Vec<u16> = OsStr::new(text).encode_wide().collect();
+            let _ = TextOutW(mem_dc, 24, 34, &wide_text);
+
+            let count = (width as usize) * (height as usize);
+            let bgra = std::slice::from_raw_parts(bits as *const u8, count * 4);
+            let mut rgba = vec![0u8; count * 4];
+            for i in 0..count {
+                let p = i * 4;
+                rgba[p] = bgra[p + 2];
+                rgba[p + 1] = bgra[p + 1];
+                rgba[p + 2] = bgra[p];
+                rgba[p + 3] = 255;
+            }
+
+            SelectObject(mem_dc, old_font);
+            let _ = DeleteObject(hfont);
+            SelectObject(mem_dc, old_bmp);
+            let _ = DeleteObject(hbmp);
+            let _ = DeleteDC(mem_dc);
+            ReleaseDC(HWND::default(), screen_dc);
+
+            presstrans_core::RgbaImage::from_raw(width as u32, height as u32, rgba).unwrap()
+        }
+    }
+
+    #[test]
+    fn paddle_and_winrt_ocr_live_sanity() {
+        let img = render_gdi_text_rgba("Hello World 2026 测试OCR", 560, 120);
+        let canvas = presstrans_core::Size::new(560.0, 120.0);
+
+        if let Some(dir) = resolve_ocr_model_dir() {
+            assert!(dir.join(ocr_paddle::DET_MODEL_NAME).is_file());
+            let doc = recognize_region(&img, canvas);
+            assert!(
+                !doc.blocks.is_empty(),
+                "Expected PP-OCRv5 to detect rendered text"
+            );
+            let joined = doc
+                .blocks
+                .iter()
+                .map(|b| b.source.as_str())
+                .collect::<Vec<_>>()
+                .join(" ");
+            assert!(
+                joined.contains("Hello") && joined.contains("2026"),
+                "Unexpected PP-OCRv5 output: {joined}"
+            );
+            let hit = recognize_word_at_point(
+                &img,
+                Rect::new(0.0, 0.0, 560.0, 120.0),
+                presstrans_core::Point::new(52.0, 52.0),
+            );
+            assert!(hit.is_some(), "Expected pointer OCR hit on Hello");
+        }
+
+        // Verify WinRT fallback still works without panicking.
+        let winrt_doc = recognize_region_with_backend(&WinRtRegionOcr, &img, canvas);
+        let _ = winrt_doc.blocks.len();
     }
 }

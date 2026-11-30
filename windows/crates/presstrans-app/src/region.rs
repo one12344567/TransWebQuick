@@ -410,8 +410,13 @@ impl RegionCoordinator {
                     let total = st.document.blocks.len();
                     for b in &mut st.document.blocks {
                         if let Some(t) = updates.get(&b.id) {
-                            if !t.is_empty() {
-                                b.translation = t.clone();
+                            let sanitized = RegionTranslationCodec::sanitize_translation(
+                                &b.source,
+                                b.styled_source.as_deref(),
+                                t,
+                            );
+                            if !sanitized.is_empty() {
+                                b.translation = sanitized;
                                 st.translated_block_ids.insert(b.id.clone());
                             }
                         }
@@ -429,8 +434,13 @@ impl RegionCoordinator {
                     let total = st.document.blocks.len();
                     for b in &mut st.document.blocks {
                         if let Some(u) = updates.get(&b.id) {
-                            if !u.translation.is_empty() {
-                                b.translation = u.translation.clone();
+                            let sanitized = RegionTranslationCodec::sanitize_translation(
+                                &b.source,
+                                b.styled_source.as_deref(),
+                                &u.translation,
+                            );
+                            if !sanitized.is_empty() {
+                                b.translation = sanitized;
                                 if let Some(w) = u.weight {
                                     b.weight = w;
                                 }
@@ -710,9 +720,14 @@ async fn translate_blocks_online(
                 let final_map = RegionTranslationCodec::parse_compact_updates(&raw, true);
                 for b in &chunk_vec {
                     if let Some(t) = final_map.get(&b.id) {
-                        if !t.is_empty() {
+                        let sanitized = RegionTranslationCodec::sanitize_translation(
+                            &b.source,
+                            b.styled_source.as_deref(),
+                            t,
+                        );
+                        if !sanitized.is_empty() {
                             RegionTranslationCache::shared().set(
-                                t.clone(),
+                                sanitized,
                                 CacheKey::new(&b.source, &eff_c, b.concise),
                             );
                         }

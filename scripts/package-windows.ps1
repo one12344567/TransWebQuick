@@ -2,6 +2,7 @@ param(
     [string]$Version = "",
     [switch]$SkipBuild,
     [switch]$SkipDictionary,
+    [switch]$SkipOcrModels,
     [switch]$SkipInstaller
 )
 
@@ -15,7 +16,7 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
     if ($CargoText -match '(?m)^version\s*=\s*"([^"]+)"') {
         $Version = $Matches[1]
     } else {
-        $Version = "3.0.0"
+        $Version = "3.1.0"
     }
 }
 
@@ -24,7 +25,7 @@ $TagLabel = "v$CleanVersion"
 if ($CleanVersion -match '^(\d+\.\d+\.\d+)') {
     $NumericVersion = $Matches[1]
 } else {
-    $NumericVersion = "3.0.0"
+    $NumericVersion = "3.1.0"
 }
 
 if (-not $SkipBuild) {
@@ -32,6 +33,9 @@ if (-not $SkipBuild) {
     $BuildParams = @{ Release = $true }
     if ($SkipDictionary) {
         $BuildParams["SkipDictionary"] = $true
+    }
+    if ($SkipOcrModels) {
+        $BuildParams["SkipOcrModels"] = $true
     }
     & $BuildScript @BuildParams
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -53,6 +57,24 @@ if (Test-Path $StageDir) {
 New-Item -ItemType Directory -Force -Path $StageDir | Out-Null
 
 Copy-Item -Path $ExePath -Destination (Join-Path $StageDir "PressTrans.exe") -Force
+
+$ReleaseDir = Split-Path -Parent $ExePath
+$OrtDlls = Get-ChildItem -Path $ReleaseDir -Filter "onnxruntime*.dll" -File -ErrorAction SilentlyContinue
+foreach ($dll in $OrtDlls) {
+    Copy-Item -Path $dll.FullName -Destination (Join-Path $StageDir $dll.Name) -Force
+}
+
+$OcrSrcDir = Join-Path $WinRoot "assets\ocr"
+$OcrOnnxFiles = Get-ChildItem -Path $OcrSrcDir -Filter "*.onnx" -File -ErrorAction SilentlyContinue
+if ($OcrOnnxFiles) {
+    $StageOcrDir = Join-Path $StageDir "ocr"
+    New-Item -ItemType Directory -Force -Path $StageOcrDir | Out-Null
+    foreach ($model in $OcrOnnxFiles) {
+        Copy-Item -Path $model.FullName -Destination (Join-Path $StageOcrDir $model.Name) -Force
+    }
+} else {
+    Write-Warning "PP-OCRv5 ONNX models not found in $OcrSrcDir; package will fall back to Windows built-in OCR."
+}
 
 $DictPath = Join-Path $WinRoot "assets\dictionary.sqlite"
 if (Test-Path $DictPath) {

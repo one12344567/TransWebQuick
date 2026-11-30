@@ -35,26 +35,104 @@ impl RegionOcrBackend for WinRtRegionOcr {
     }
 }
 
+pub(crate) fn sample_corner_rgb(image: &RgbaImage) -> [u8; 4] {
+    if !image.is_valid() {
+        return [255, 255, 255, 255];
+    }
+    let w = image.width as usize;
+    let h = image.height as usize;
+    let coords = [
+        (0usize, 0usize),
+        (w.saturating_sub(1), 0usize),
+        (0usize, h.saturating_sub(1)),
+        (w.saturating_sub(1), h.saturating_sub(1)),
+    ];
+    let mut rs = [0u8; 4];
+    let mut gs = [0u8; 4];
+    let mut bs = [0u8; 4];
+    for (i, &(x, y)) in coords.iter().enumerate() {
+        let p = (y * w + x) * 4;
+        rs[i] = image.data[p];
+        gs[i] = image.data[p + 1];
+        bs[i] = image.data[p + 2];
+    }
+    rs.sort_unstable();
+    gs.sort_unstable();
+    bs.sort_unstable();
+    [rs[2], gs[2], bs[2], 255]
+}
+
+/// Upscales small captures (`max(w,h) < min_long_side`) by 2x and adds a uniform border pad
+/// so WinRT OCR handles small glyphs and edge-adjacent text reliably.
+pub(crate) fn prepare_winrt_image(
+    image: &RgbaImage,
+    min_long_side: u32,
+    pad: u32,
+) -> Option<(RgbaImage, f64, f64)> {
+    let raw = ImageRgba::from_raw(image.width, image.height, image.data.clone())?;
+    let scale = if image.width.max(image.height) < min_long_side {
+        2.0_f64
+    } else {
+        1.0_f64
+    };
+    let scaled = if scale > 1.5 {
+        image::imageops::resize(
+            &raw,
+            image.width.saturating_mul(2),
+            image.height.saturating_mul(2),
+            FilterType::CatmullRom,
+        )
+    } else {
+        raw
+    };
+
+    let sw = scaled.width() as usize;
+    let sh = scaled.height() as usize;
+    let pw = sw + (pad as usize) * 2;
+    let ph = sh + (pad as usize) * 2;
+    let bg = sample_corner_rgb(image);
+    let mut out = vec![0u8; pw * ph * 4];
+    let (chunks, _) = out.as_chunks_mut::<4>();
+    for px in chunks {
+        px.copy_from_slice(&bg);
+    }
+    let src_raw = scaled.as_raw();
+    let p_off = pad as usize;
+    for row in 0..sh {
+        let dst_start = ((row + p_off) * pw + p_off) * 4;
+        let src_start = row * sw * 4;
+        out[dst_start..dst_start + sw * 4].copy_from_slice(&src_raw[src_start..src_start + sw * 4]);
+    }
+
+    let prepared = RgbaImage::from_raw(pw as u32, ph as u32, out)?;
+    Some((prepared, scale, pad as f64))
+}
+
 fn extract_winrt_lines(image: &RgbaImage, canvas_size: Size) -> Option<Vec<RawLine>> {
+    let (prepared, scale, pad) = prepare_winrt_image(image, 1200, 24)?;
+
     let writer = DataWriter::new().ok()?;
-    writer.WriteBytes(&image.data).ok()?;
+    writer.WriteBytes(&prepared.data).ok()?;
     let buffer = writer.DetachBuffer().ok()?;
 
     let bitmap = SoftwareBitmap::CreateCopyFromBuffer(
         &buffer,
         BitmapPixelFormat::Rgba8,
-        image.width as i32,
-        image.height as i32,
+        prepared.width as i32,
+        prepared.height as i32,
     )
     .ok()?;
 
-    let engine = OcrEngine::TryCreateFromUserProfileLanguages()
+    let engine = Language::CreateLanguage(&HSTRING::from("en-US"))
         .ok()
-        .or_else(|| {
-            Language::CreateLanguage(&HSTRING::from("en-US"))
-                .ok()
-                .and_then(|lang| OcrEngine::TryCreateFromLanguage(&lang).ok())
-        })?;
+        .and_then(|lang| {
+            if OcrEngine::IsLanguageSupported(&lang).ok() == Some(true) {
+                OcrEngine::TryCreateFromLanguage(&lang).ok()
+            } else {
+                None
+            }
+        })
+        .or_else(|| OcrEngine::TryCreateFromUserProfileLanguages().ok())?;
 
     let result = engine.RecognizeAsync(&bitmap).ok()?.get().ok()?;
     let text_angle: f64 = result
@@ -93,10 +171,14 @@ fn extract_winrt_lines(image: &RgbaImage, canvas_size: Size) -> Option<Vec<RawLi
             let Ok(rect) = word.BoundingRect() else {
                 continue;
             };
-            min_x = min_x.min(rect.X as f64);
-            min_y = min_y.min(rect.Y as f64);
-            max_x = max_x.max(rect.X as f64 + rect.Width as f64);
-            max_y = max_y.max(rect.Y as f64 + rect.Height as f64);
+            let x0 = ((rect.X as f64 - pad) / scale).clamp(0.0, img_w);
+            let y0 = ((rect.Y as f64 - pad) / scale).clamp(0.0, img_h);
+            let x1 = (((rect.X + rect.Width) as f64 - pad) / scale).clamp(0.0, img_w);
+            let y1 = (((rect.Y + rect.Height) as f64 - pad) / scale).clamp(0.0, img_h);
+            min_x = min_x.min(x0);
+            min_y = min_y.min(y0);
+            max_x = max_x.max(x1);
+            max_y = max_y.max(y1);
         }
         if !min_x.is_finite() || max_x <= min_x || max_y <= min_y {
             continue;
@@ -128,9 +210,20 @@ fn extract_winrt_lines(image: &RgbaImage, canvas_size: Size) -> Option<Vec<RawLi
     Some(out)
 }
 
-/// Runs local OCR + background/ink color sampling + block merging for 1:1 region reconstruction.
+struct AutoRegionOcr;
+
+impl RegionOcrBackend for AutoRegionOcr {
+    fn extract_lines(&self, image: &RgbaImage, canvas_size: Size) -> Vec<RawLine> {
+        if let Some(lines) = crate::ocr_paddle::extract_paddle_lines(image, canvas_size) {
+            return lines;
+        }
+        WinRtRegionOcr.extract_lines(image, canvas_size)
+    }
+}
+
+/// Runs local OCR (PP-OCRv5 ONNX when models exist, else WinRT fallback) + color sampling + block merging for 1:1 region reconstruction.
 pub fn recognize_region(image: &RgbaImage, canvas_size: Size) -> RegionTranslationDocument {
-    recognize_region_with_backend(&WinRtRegionOcr, image, canvas_size)
+    recognize_region_with_backend(&AutoRegionOcr, image, canvas_size)
 }
 
 pub fn recognize_region_with_backend(

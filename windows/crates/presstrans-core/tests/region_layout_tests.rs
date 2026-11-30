@@ -601,4 +601,73 @@ fn region_layout_protocol_and_solver_and_codecs() {
         RegionTranslationCache::resolve_effective_target_language(&mixed_blocks, &mixed_policy),
         "Chinese (Simplified)"
     );
+
+    // 27. Strengthened code/math/symbol filtering & sanitize_translation guard.
+    assert!(RegionBlockMerger::is_code_identifier("MAX_TOKENS"));
+    assert!(RegionBlockMerger::is_code_identifier("computeAttention"));
+    assert!(RegionBlockMerger::is_code_identifier("RegionOverlay"));
+    assert!(RegionBlockMerger::is_code_identifier("v3.0.1"));
+    assert!(RegionBlockMerger::is_code_identifier("--max-tokens=512"));
+    assert!(RegionBlockMerger::is_code_identifier("std::vec::Vec"));
+    assert!(RegionBlockMerger::is_code_identifier("src/main.rs"));
+    assert!(RegionBlockMerger::is_code_identifier("https://api.deepseek.com"));
+    assert!(!RegionBlockMerger::is_code_identifier("Settings"));
+    assert!(!RegionBlockMerger::is_code_identifier("Continue"));
+    assert!(!RegionBlockMerger::is_code_identifier("ClaudeCode Project"));
+
+    assert!(RegionBlockMerger::is_pure_math_or_numeric("f(x) = softmax(W x + b)"));
+    assert!(RegionBlockMerger::is_pure_math_or_numeric("∀x ∈ ℝ, P(y|x) ≥ 0"));
+    assert!(RegionBlockMerger::is_pure_math_or_numeric("O(n log n)"));
+    assert!(RegionBlockMerger::is_pure_math_or_numeric("$E = mc^2$"));
+    assert!(RegionBlockMerger::is_pure_math_or_numeric("100ms"));
+    assert!(RegionBlockMerger::is_pure_math_or_numeric("7B"));
+    assert!(RegionBlockMerger::is_pure_math_or_numeric("[1, 2]"));
+    assert!(RegionBlockMerger::is_pure_math_or_numeric("(a)"));
+    assert!(!RegionBlockMerger::is_pure_math_or_numeric("3d"));
+    assert!(!RegionBlockMerger::is_pure_math_or_numeric("56m"));
+    assert!(!RegionBlockMerger::is_pure_math_or_numeric("1h"));
+    assert!(!RegionBlockMerger::is_pure_math_or_numeric("Let x = 5 be the input."));
+    assert!(!RegionBlockMerger::is_pure_math_or_numeric("We evaluate f(x) = W x on the benchmark."));
+
+    assert_eq!(
+        RegionTranslationCodec::sanitize_translation(
+            "computeAttention",
+            None,
+            "计算注意力"
+        ),
+        "computeAttention"
+    );
+    assert_eq!(
+        RegionTranslationCodec::sanitize_translation(
+            "• Evaluates multi-step reasoning.",
+            None,
+            "评估多步推理。"
+        ),
+        "• 评估多步推理。"
+    );
+    assert_eq!(
+        RegionTranslationCodec::sanitize_translation(
+            "Regular paragraph text.",
+            None,
+            "**普通段落文本。**"
+        ),
+        "普通段落文本。"
+    );
+
+    let sanitized_prompt =
+        RegionTranslationCodec::compact_text_system_prompt(&mixed_policy, "Chinese (Simplified)");
+    assert!(!sanitized_prompt.contains("MeMento") && !sanitized_prompt.contains("embedding 2."));
+    assert!(sanitized_prompt.contains("NEVER translate mathematical formulas"));
+
+    let mut clean_math_doc = paper_doc.clone();
+    clean_math_doc.blocks.push(LayoutTextBlock::new(
+        "eq1",
+        NormalizedBox::new(40, 720, 420, 48),
+        "f(x) = softmax(W x + b)",
+        "f(x) = softmax(W x + b)",
+    ));
+    assert!(!RegionLayoutSolver::is_clean_document_page(
+        &clean_math_doc,
+        Size::new(504.0, 325.0),
+    ));
 }

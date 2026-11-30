@@ -46,11 +46,19 @@ jobs:
         run: |
           python scripts/build-dictionary.py --output windows/assets
 
+      - name: Download PP-OCRv5 offline OCR models
+        shell: pwsh
+        run: |
+          python scripts/build-ocr-models.py --output windows/assets/ocr
+
       - name: Run workspace tests and clippy
         shell: pwsh
         run: |
           if (Test-Path "windows/assets/dictionary.sqlite") {
             $env:PRESSTRANS_DICTIONARY = (Resolve-Path "windows/assets/dictionary.sqlite").Path
+          }
+          if (Test-Path "windows/assets/ocr/ch_PP-OCRv5_mobile_det.onnx") {
+            $env:PRESSTRANS_OCR_DIR = (Resolve-Path "windows/assets/ocr").Path
           }
           cargo test --workspace --manifest-path windows/Cargo.toml
           cargo clippy --workspace --all-targets --manifest-path windows/Cargo.toml -- -D warnings
@@ -62,7 +70,7 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($tag) -and "${{ github.ref_type }}" -eq "tag") {
             $tag = "${{ github.ref_name }}"
           }
-          $pkgArgs = @{ SkipDictionary = $true }
+          $pkgArgs = @{ SkipDictionary = $true; SkipOcrModels = $true }
           if (-not [string]::IsNullOrWhiteSpace($tag)) {
             $pkgArgs["Version"] = $tag
           }
