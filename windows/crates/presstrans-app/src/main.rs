@@ -219,6 +219,7 @@ impl AppCoordinator {
     fn show_region_demo(&mut self) {
         self.dismiss(true);
         self.region.present_mock_demo(&self.prefs);
+        self.region.sync_favorite(self.favorites.as_ref(), false);
         self.last_shown_at = Some(Instant::now());
         start_dismissal_hooks(self.coord_hwnd, self.region.overlay.hwnd());
     }
@@ -696,17 +697,27 @@ impl AppCoordinator {
                 UiEvent::RegionAction(action) => {
                     let post = self.region_poster();
                     let handle = self.runtime.handle().clone();
+                    let toggle = matches!(action, RegionOverlayAction::ToggleFavorite);
+                    let demo = matches!(action, RegionOverlayAction::LoadMockDemo);
                     self.region.handle_action(
                         action,
-                        &self.prefs,
-                        &handle,
-                        self.dictionary.clone(),
-                        self.ledger.clone(),
-                        post,
+                        RegionRunCtx {
+                            prefs: &self.prefs,
+                            runtime: &handle,
+                            coord_hwnd: self.coord_hwnd,
+                            dict: self.dictionary.clone(),
+                            ledger: self.ledger.clone(),
+                            post,
+                        },
+                        self.favorites.as_ref(),
                     );
+                    if toggle { self.refresh_favorites(); }
+                    if demo { self.region.sync_favorite(self.favorites.as_ref(), false); }
                 }
                 UiEvent::Region(region_ev) => {
+                    let ready = matches!(region_ev, RegionEvent::ApplyReadyDoc { .. } | RegionEvent::Finish { .. });
                     self.region.apply_event(region_ev);
+                    if ready { self.region.sync_favorite(self.favorites.as_ref(), false); }
                 }
                 UiEvent::SettingsCmd(cmd) => {
                     self.handle_settings_command(cmd);
@@ -798,6 +809,7 @@ impl AppCoordinator {
                         if self.panel.is_visible() { self.panel.sync_layout(false); }
                     }
                 }
+                self.region.sync_favorite(self.favorites.as_ref(), false);
                 self.refresh_favorites();
             }
             SettingsCommand::LoadUsage { offset } => {

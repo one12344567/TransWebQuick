@@ -291,16 +291,26 @@ impl RegionCoordinator {
         });
     }
 
+    pub fn sync_favorite(&self, db: Option<&presstrans_core::favorites::Favorites>, toggle: bool) {
+        if !self.overlay.is_visible() { return; }
+        self.overlay.update_state(|st| {
+            if st.phase != RegionPhase::Ready { return; }
+            st.favorite = db.and_then(|db| {
+                let (entry, answer) = presstrans_core::favorites::region_entry(&st.document.blocks)?;
+                if toggle { db.toggle(&entry, &answer).ok() } else { db.contains(&entry).ok() }
+            });
+        });
+    }
+
     pub fn handle_action(
         &mut self,
         action: RegionOverlayAction,
-        prefs: &AppPreferences,
-        runtime: &tokio::runtime::Handle,
-        dict: Option<Arc<OfflineDictionary>>,
-        ledger: Option<Arc<UsageLedger>>,
-        post: PostRegionEvent,
+        ctx: RegionRunCtx<'_>,
+        favorites: Option<&presstrans_core::favorites::Favorites>,
     ) {
+        let RegionRunCtx { prefs, runtime, dict, ledger, post, .. } = ctx;
         match action {
+            RegionOverlayAction::ToggleFavorite => self.sync_favorite(favorites, true),
             RegionOverlayAction::Close => self.hide(),
             RegionOverlayAction::ToggleOriginal => {
                 self.overlay.update_state(|st| st.show_original = !st.show_original);

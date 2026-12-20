@@ -31,6 +31,32 @@ fn example(ctx: &CapturedContext) -> String {
     }
 }
 
+pub fn region_entry(blocks: &[crate::LayoutTextBlock]) -> Option<(CapturedContext, String)> {
+    let (sources, translations): (Vec<_>, Vec<_>) = blocks
+        .iter()
+        .filter(|b| !b.source.trim().is_empty())
+        .map(|b| {
+            (
+                crate::LayoutTextBlock::plain_copy_text(&b.source),
+                crate::LayoutTextBlock::plain_copy_text(&b.translation),
+            )
+        })
+        .unzip();
+    let selection = sources.join("\n").trim().to_owned();
+    if selection.is_empty() {
+        return None;
+    }
+    Some((
+        CapturedContext {
+            context: selection.clone(),
+            selection,
+            source_app: String::new(),
+            limited: true,
+        },
+        translations.join("\n"),
+    ))
+}
+
 impl Favorites {
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let db = Connection::open(path)?;
@@ -112,4 +138,19 @@ fn favorites_preserve_senses_and_do_not_resurrect_removed_entries() {
     assert!(!db.toggle(&a, "").unwrap());
     assert_eq!(db.fill(&a, "late").unwrap(), 0);
     assert!(db.list().unwrap().is_empty());
+}
+
+#[test]
+fn region_favorite_roundtrip() {
+    assert!(region_entry(&[]).is_none());
+    let doc =
+        crate::RegionMockTemplates::build(crate::Size::new(540., 320.), crate::SurfaceTheme::Light);
+    let (ctx, answer) = region_entry(&doc.blocks).unwrap();
+    let db = Favorites::open(":memory:").unwrap();
+    assert!(db.toggle(&ctx, &answer).unwrap());
+    let saved = db.list().unwrap().pop().unwrap();
+    assert_eq!(saved.original, ctx.selection);
+    assert_eq!(saved.answer, answer);
+    assert!(saved.example.is_empty());
+    assert!(!db.toggle(&ctx, &answer).unwrap());
 }

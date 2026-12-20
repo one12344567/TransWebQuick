@@ -45,7 +45,7 @@ use super::d2d::{d2d_color, d2d_measuring_mode, D2DResources};
 const WM_MOUSELEAVE: u32 = 0x02A3;
 const TOOLBAR_HEIGHT: f64 = 32.0;
 const TOOLBAR_GAP: f64 = 6.0;
-const TOOLBAR_MIN_WIDTH: f64 = 380.0;
+const TOOLBAR_MIN_WIDTH: f64 = 510.0;
 const SHADOW_PAD: f64 = 6.0;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,6 +83,7 @@ pub enum RegionOverlayAction {
     TogglePin,
     SnapBack,
     CopyAll,
+    ToggleFavorite,
     CopyProtocolJson,
     CopyBlock(Box<LayoutTextBlock>),
     RetryTextLlm,
@@ -104,6 +105,7 @@ pub struct RegionOverlayState {
     pub hovered_block_id: Option<String>,
     pub copied_block_id: Option<String>,
     pub copied_all: bool,
+    pub favorite: Option<bool>,
     pub status_notice: Option<String>,
     pub online_configured: bool,
     pub dark_mode: bool,
@@ -133,6 +135,7 @@ impl Default for RegionOverlayState {
             hovered_block_id: None,
             copied_block_id: None,
             copied_all: false,
+            favorite: None,
             status_notice: None,
             online_configured: false,
             dark_mode: false,
@@ -413,6 +416,7 @@ enum ToolbarBtnId {
     RetryText,
     RetryVision,
     CopyAll,
+    ToggleFavorite,
     CopyJson,
     Close,
     LoadDemo,
@@ -1238,6 +1242,17 @@ impl OverlayInner {
                         44.0,
                     ),
                 ];
+                if state.phase == RegionPhase::Ready && !state.document.blocks.is_empty() {
+                    let label = match (en, state.favorite) {
+                        (true, Some(true)) => "Saved",
+                        (false, Some(true)) => "已收藏",
+                        (true, Some(false)) => "Save",
+                        (false, Some(false)) => "收藏",
+                        (true, None) => "Retry",
+                        (false, None) => "重试",
+                    };
+                    v.push((ToolbarBtnId::ToggleFavorite, label, state.favorite == Some(true), 54.0));
+                }
                 if state.online_configured {
                     v.push((
                         ToolbarBtnId::RetryVision,
@@ -1855,6 +1870,7 @@ unsafe extern "system" fn overlay_wnd_proc(
                         ToolbarBtnId::SnapBack => RegionOverlayAction::SnapBack,
                         ToolbarBtnId::RetryText => RegionOverlayAction::RetryTextLlm,
                         ToolbarBtnId::RetryVision => RegionOverlayAction::RetryVisionLlm,
+                        ToolbarBtnId::ToggleFavorite => RegionOverlayAction::ToggleFavorite,
                         ToolbarBtnId::CopyAll => RegionOverlayAction::CopyAll,
                         ToolbarBtnId::CopyJson => RegionOverlayAction::CopyProtocolJson,
                         ToolbarBtnId::LoadDemo => RegionOverlayAction::LoadMockDemo,
