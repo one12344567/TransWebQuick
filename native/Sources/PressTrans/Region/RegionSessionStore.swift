@@ -37,7 +37,12 @@ enum RegionSurfaceMode: String {
     @Published private(set) var screenRect: CGRect
     @Published private(set) var capturedImage: CGImage?
     @Published private(set) var document: RegionTranslationDocument
-    @Published private(set) var phase: RegionSessionPhase = .capturing
+    private(set) var studyItem: StudyItem?
+    @Published private(set) var phase: RegionSessionPhase = .capturing {
+        didSet {
+            studyItem = phase == .ready ? StudyItem(regionBlocks: document.blocks) : nil
+        }
+    }
     @Published private(set) var activeRoute: RegionActiveRoute = .ocrTextLLM
     @Published private(set) var usageRecord: UsageRecord?
     @Published private(set) var elapsedMs: Int = 0

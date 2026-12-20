@@ -115,6 +115,17 @@ private struct RegionToolbarView: View {
                 store.copyAll()
             }
 
+            if let item = store.studyItem {
+                StudyBookmark(item: item, compact: true) {
+                    guard store.phase == .ready else { return nil }
+                    return StudyItem(regionBlocks: store.document.blocks)
+                }
+                .id(item.id)
+            } else {
+                toolbarButton(icon: "bookmark", label: nil, active: false, help: L("加入收藏")) {}
+                    .disabled(true).opacity(0.45)
+            }
+
             toolbarButton(
                 icon: store.isPinned ? "pin.fill" : "pin",
                 label: nil,

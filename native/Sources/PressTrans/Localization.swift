@@ -57,7 +57,7 @@ enum AppLanguage {
 "隐藏释义":"Hide answers",
 "还没有收藏":"No favorites yet",
 "没有符合条件的收藏":"No matching favorites",
-"在查词浮窗点按书签，保存单词、短语或整句。":"Click the bookmark in a lookup to save a word, phrase, or sentence.",
+"在查词或框选浮窗点按书签，保存单词、短语或整句。":"Click the bookmark in a lookup or region overlay to save a word, phrase, or sentence.",
 "无法读取收藏夹":"Could not read favorites",
 "移除这条收藏？":"Remove this favorite?",
 "移除":"Remove",

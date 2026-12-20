@@ -28,6 +28,16 @@ public struct StudyItem: Identifiable, Sendable {
         id = "\(words[0].utf8.count):" + words.joined()
     }
 
+    public init?(regionBlocks: [LayoutTextBlock]) {
+        let blocks = regionBlocks.filter { !$0.source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        guard !blocks.isEmpty else { return nil }
+        let source = blocks.map { LayoutTextBlock.plainCopyText($0.source) }.joined(separator: "\n")
+        guard !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        let translation = blocks.map { LayoutTextBlock.plainCopyText($0.translation) }.joined(separator: "\n")
+        self.init(CapturedContext(selection: source, context: source, sourceApp: "", limited: true),
+                  answer: translation)
+    }
+
     fileprivate init(id: String, original: String, example: String, answer: String, saved: Date) {
         self.id = id
         self.original = original

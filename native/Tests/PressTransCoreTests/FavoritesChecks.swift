@@ -5,6 +5,16 @@ func checkFavorites() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: path) }
     let db = try Favorites(path: path.path)
+    let rect = NormalizedBox(x: 10, y: 20, w: 180, h: 40)
+    let region = StudyItem(regionBlocks: [
+        LayoutTextBlock(id: "1", box: rect, source: "Never give up.", translation: "永不放弃。"),
+        LayoutTextBlock(id: "2", box: rect, source: "Keep going.", translation: "继续前进。")
+    ])!
+    precondition(StudyItem(regionBlocks: []) == nil)
+    try await db.save(region)
+    let savedRegion = try await db.items().first!
+    precondition(savedRegion.original == "Never give up.\nKeep going." && savedRegion.answer == "永不放弃。\n继续前进。")
+    try await db.remove(region.id)
     let context = CapturedContext(selection: "bank", context: "Previous. The river bank. Next.", sourceApp: "test", limited: false)
     let item = StudyItem(context, answer: "", saved: Date(timeIntervalSince1970: 100))
     try await db.save(item)

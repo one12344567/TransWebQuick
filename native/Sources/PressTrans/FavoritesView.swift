@@ -27,20 +27,31 @@ private final class SaveLookupButtonState: ObservableObject {
 }
 
 struct SaveLookupButton: View {
-    @StateObject private var state = SaveLookupButtonState()
     @ObservedObject var model: LookupModel
+    let item: StudyItem
+
+    var body: some View {
+        StudyBookmark(item: item, compact: false) {
+            guard let capture = model.snapshot, model.studyItem?.id == item.id else { return nil }
+            return StudyItem(capture, answer: model.complete ? model.answer : "")
+        }
+    }
+}
+
+struct StudyBookmark: View {
+    @StateObject private var state = SaveLookupButtonState()
     @ObservedObject private var library = StudyLibrary.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let item: StudyItem
+    let compact: Bool
+    let current: () -> StudyItem?
 
     var body: some View {
         let label = state.failed ? L("收藏失败，点按重试") : state.saved == true ? L("取消收藏") : L("加入收藏")
         Button {
-            guard !state.writing, let capture = model.snapshot, model.studyItem?.id == item.id else { return }
+            guard !state.writing, let entry = current(), entry.id == item.id else { return }
             state.writing = true
             let removing = state.saved == true
-            let answer = model.complete ? model.answer : ""
-            let entry = StudyItem(capture, answer: answer)
             Task {
                 defer { state.writing = false }
                 do {
@@ -49,8 +60,8 @@ struct SaveLookupButton: View {
                         try await store.remove(item.id)
                     } else {
                         try await store.save(entry)
-                        if answer.isEmpty, model.studyItem?.id == item.id, model.complete {
-                            _ = try await store.fillMissingAnswer(model.answer, for: item.id)
+                        if entry.answer.isEmpty, let latest = current(), latest.id == item.id, !latest.answer.isEmpty {
+                            _ = try await store.fillMissingAnswer(latest.answer, for: item.id)
                         }
                     }
                     state.saved = !removing
@@ -62,7 +73,8 @@ struct SaveLookupButton: View {
             Image(systemName: state.failed ? "exclamationmark.circle" : state.saved == true ? "bookmark.fill" : "bookmark")
                 .foregroundStyle(state.failed ? Color.red : state.saved == true ? Color.accentColor : Color.secondary)
                 .symbolEffect(.bounce, value: !reduceMotion && state.saved == true)
-                .frame(width: 36, height: 36).contentShape(Rectangle())
+                .font(compact ? .system(size: 12, weight: .medium) : nil)
+                .frame(width: compact ? 28 : 36, height: compact ? 26 : 36).contentShape(Rectangle())
         }
         .buttonStyle(LookupButtonStyle()).help(label).accessibilityLabel(label)
         .disabled(state.writing || (state.saved == nil && !state.failed))
@@ -124,7 +136,7 @@ struct FavoritesView: View {
             if state.entries.isEmpty && !state.loading {
                 ContentUnavailableView(state.search.isEmpty && state.days == 0 ? L("还没有收藏") : L("没有符合条件的收藏"),
                                        systemImage: "bookmark",
-                                       description: Text(L("在查词浮窗点按书签，保存单词、短语或整句。")))
+                                       description: Text(L("在查词或框选浮窗点按书签，保存单词、短语或整句。")))
             }
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(state.entries) { item in

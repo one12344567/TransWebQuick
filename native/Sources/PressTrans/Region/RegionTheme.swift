@@ -13,7 +13,7 @@ enum RegionDesignTokens {
     // Floating overlay geometry
     static let toolbarHeight: CGFloat = 32
     static let toolbarGap: CGFloat = 6
-    static let toolbarMinWidth: CGFloat = 240
+    static let toolbarMinWidth: CGFloat = 310
     static let toolbarCornerRadius: CGFloat = 10
     static let canvasCornerRadius: CGFloat = 8
     static let blockPatchCornerRadius: CGFloat = 4
