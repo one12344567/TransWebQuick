@@ -15,6 +15,7 @@ A native, ultra-lightweight macOS translation utility combining **Force Click in
 
 ### 1. Force Click Instant Lookup
 - **Force Touch / Pressure Detection**: Deep-press any word or selected phrase across macOS apps to trigger an anchored, non-intrusive floating definition card.
+- **Favorites** — Click the bookmark in a lookup to save a word, phrase, or sentence with its example and answer. Open Favorites, choose Last 7 days, then hide answers to practice or export the filtered list to CSV or Anki TSV. Entries stay in the local PressTrans application support folder.
 - **Built-in Offline SQLite Dictionary**: Instant `~0.03 ms` lookup powered by an embedded SQLite dictionary (`dictionary.sqlite`) with lemmatization, phrase matching, and fuzzy spelling suggestions — works with zero API configuration.
 - **Contextual AI Disambiguation**: Optional streaming LLM enhancement disambiguates technical terms and polysemous words using surrounding screen context.
 

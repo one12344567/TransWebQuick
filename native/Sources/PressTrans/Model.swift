@@ -6,6 +6,7 @@ import PressTransCore
     struct DisclosureProgress:Equatable {var detail:CGFloat=0;var context:CGFloat=0;var dictionary:CGFloat=0}
     @Published var disclosure=DisclosureProgress()
     var onDisclosureChange:(()->Void)?
+    var openFavorites: (() -> Void)?
     @Published var selection=""
     // Both the height calculation and SwiftUI consume the same split while the answer animates.
     private(set) var answerParts = (meaning: "", explanation: "")
@@ -28,7 +29,10 @@ import PressTransCore
     @Published var usageRecord:UsageRecord?
     private var task:Task<Void,Never>?
     private var generation=UUID()
-    var snapshot:CapturedContext?
+    private(set) var studyItem: StudyItem?
+    var snapshot: CapturedContext? {
+        didSet { studyItem = snapshot.map { StudyItem($0, answer: "") } }
+    }
     func toggleDetails() {expanded.toggle();onDisclosureChange?()}
     func toggleContext() {contextExpanded.toggle();onDisclosureChange?()}
     func toggleDictionary() {dictionaryExpanded.toggle();onDisclosureChange?()}
@@ -63,7 +67,17 @@ import PressTransCore
                     if self.matchNote != note { self.matchNote = note }
                     if self.message != message { self.message = message }
                     if self.loading != update.loading { self.loading = update.loading }
-                    if self.complete != update.complete { self.complete = update.complete }
+                    if self.complete != update.complete {
+                        self.complete = update.complete
+                        if update.complete, let item = self.studyItem, !update.text.isEmpty {
+                            Task {
+                                let library = StudyLibrary.shared
+                                if (try? await library.store().fillMissingAnswer(update.text, for: item.id)) == true {
+                                    library.changed()
+                                }
+                            }
+                        }
+                    }
                     if self.offline != update.offline { self.offline = update.offline }
                     if self.dictionaryText != dictionary { self.dictionaryText = dictionary }
                     if self.dictionaryNote != dictionaryNote { self.dictionaryNote = dictionaryNote }
@@ -162,7 +176,14 @@ struct LookupView: View {
                 if model.offline && !model.answer.isEmpty {Text(L("词典")).font(.system(size:10)).foregroundStyle(.tertiary)}
                 if model.loading && !model.answer.isEmpty {ProgressView().controlSize(.mini)}
                 Spacer()
+                if let item = model.studyItem {
+                    SaveLookupButton(model: model, item: item).id(item.id)
+                }
                     Menu {
+                        if model.studyItem != nil {
+                            Button(L("收藏夹")) { model.openFavorites?() }
+                            Divider()
+                        }
                         if !model.selection.isEmpty {Button(L("复制原文")){copy(model.selection)}}
                         if !model.answer.isEmpty {Button(L("复制完整释义")){copy(model.answer)}}
                         if !model.context.isEmpty {Button(L("复制上下文")){copy(model.context)}}

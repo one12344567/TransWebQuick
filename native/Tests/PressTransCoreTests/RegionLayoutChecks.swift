@@ -3,6 +3,15 @@ import Foundation
 import PressTransCore
 
 @MainActor func checkRegionLayout() async throws {
+    var staggered = [
+        RegionBlockMerger.RawLine(box: NormalizedBox(x: 730, y: 40, w: 180, h: 40), text: "Right"),
+        RegionBlockMerger.RawLine(box: NormalizedBox(x: 370, y: 55, w: 180, h: 40), text: "Middle"),
+        RegionBlockMerger.RawLine(box: NormalizedBox(x: 20, y: 70, w: 180, h: 40), text: "Left")
+    ]
+    for _ in 0..<3 {
+        precondition(RegionBlockMerger.merge(staggered).map(\.source) == ["Middle", "Right", "Left"])
+        staggered.append(staggered.removeFirst())
+    }
     // 1. Vision bottom-left normalized rect -> top-left 0...1000 NormalizedBox.
     let topLeftBox = NormalizedBox.fromVision(CGRect(x: 0.1, y: 0.8, width: 0.3, height: 0.1))
     precondition(topLeftBox == NormalizedBox(x: 100, y: 100, w: 300, h: 100), "Unexpected box: \(topLeftBox)")

@@ -4,6 +4,7 @@ import PressTransCore
 @main enum CoreChecks {
     static func main() async throws {
         try await checkUsage()
+        try await checkFavorites()
         checkDisclosureMotion()
         checkLookupPlacement()
         try await checkGlyphHighlight()

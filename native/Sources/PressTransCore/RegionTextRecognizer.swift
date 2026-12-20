@@ -904,7 +904,8 @@ public enum RegionTextRecognizer {
             let trueW = hypot(dx, dy)
             let trueH = hypot(Double(blPt.x - tlPt.x), Double(blPt.y - tlPt.y))
 
-            let isVerticalAspect = Double(box.h) > Double(box.w) * 2.2 && trimmed.count >= 4 && !RegionBlockMerger.isNumericOrSymbolic(trimmed)
+            // Normalized width and height use different axes on non-square crops.
+            let isVerticalAspect = vRect.height * ch > vRect.width * cw * 2.2 && trimmed.count >= 4 && !RegionBlockMerger.isNumericOrSymbolic(trimmed)
             let isVertical = isVerticalAspect || (abs(rawAngleDeg) >= 75 && trimmed.count >= 3 && !RegionBlockMerger.isNumericOrSymbolic(trimmed))
             let angleDeg: Double = {
                 if isVertical { return abs(rawAngleDeg) >= 75 ? rawAngleDeg : -90.0 }
@@ -1308,6 +1309,8 @@ public enum RegionTextRecognizer {
     ) async throws -> [VNRecognizedTextObservation] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
+        // Keep small captions eligible on tall pages without upscaling the entire screenshot.
+        request.minimumTextHeight = min(request.minimumTextHeight, 8 / Float(max(1, image.height)))
         request.usesLanguageCorrection = languageCorrection
         request.automaticallyDetectsLanguage = autoDetect
         request.recognitionLanguages = languages

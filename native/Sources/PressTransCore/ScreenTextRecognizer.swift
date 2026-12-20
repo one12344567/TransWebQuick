@@ -35,20 +35,26 @@ public enum ScreenTextRecognizer {
         func screenRect(_ normalized:CGRect)->CGRect {
             CGRect(x:region.minX+normalized.minX*region.width,y:region.minY+(1-normalized.maxY)*region.height,width:normalized.width*region.width,height:normalized.height*region.height)
         }
+        guard region.width > 0, region.height > 0, region.contains(point) else { throw RecognitionFailure.noText }
+        var best: (word: String, line: String, rect: CGRect, score: CGFloat)?
         for observation in observations {
             try Task.checkCancellation()
-            guard let candidate=observation.topCandidates(1).first,candidate.confidence>=0.35,
-                  screenRect(observation.boundingBox).insetBy(dx:-2,dy:-2).contains(point) else{continue}
-            let text=candidate.string
-            var match:(String,CGRect)?
-            text.enumerateSubstrings(in:text.startIndex..<text.endIndex,options:.byWords) {word,range,_,stop in
+            guard let candidate = observation.topCandidates(1).first, candidate.confidence >= 0.35,
+                  screenRect(observation.boundingBox).insetBy(dx: -2, dy: -2).contains(point) else { continue }
+            let text = candidate.string
+            text.enumerateSubstrings(in: text.startIndex..<text.endIndex, options: .byWords) { word, range, _, stop in
                 guard !Task.isCancelled else { stop = true; return }
-                guard let word,let box=try? candidate.boundingBox(for:range) else{return}
-                let rect=screenRect(box.boundingBox)
-                if rect.insetBy(dx:-1,dy:-1).contains(point) {match=(word,rect);stop=true}
+                guard let word, let box = try? candidate.boundingBox(for: range) else { return }
+                let rect = screenRect(box.boundingBox).intersection(region)
+                guard !rect.isEmpty, rect.insetBy(dx: -1, dy: -1).contains(point) else { return }
+                // An exact hit outranks the tolerance band of a neighbouring row.
+                let distance = abs(point.y - rect.midY) / rect.height + abs(point.x - rect.midX) / rect.width
+                let score = (rect.contains(point) ? 2.0 : 0.0) + CGFloat(candidate.confidence) - distance
+                if score > (best?.score ?? -.infinity) { best = (word, text, rect, score) }
             }
-            if let match {return (match.0,text,match.1)}
         }
+        try Task.checkCancellation()
+        if let best { return (best.word, best.line, best.rect) }
         throw RecognitionFailure.noText
     }
 }
