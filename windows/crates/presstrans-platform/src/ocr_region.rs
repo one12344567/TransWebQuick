@@ -186,8 +186,8 @@ fn extract_winrt_lines(image: &RgbaImage, canvas_size: Size) -> Option<Vec<RawLi
 
         let ux = (min_x / img_w).clamp(0.0, 1.0);
         let uy_top = (min_y / img_h).clamp(0.0, 1.0);
-        let uw = ((max_x - min_x) / img_w).clamp(0.001, 1.0 - ux);
-        let uh = ((max_y - min_y) / img_h).clamp(0.001, 1.0 - uy_top);
+        let uw = ((max_x - min_x) / img_w).min(1.0 - ux);
+        let uh = ((max_y - min_y) / img_h).min(1.0 - uy_top);
 
         let top_left_unit = Rect::new(ux, uy_top, uw, uh);
         let vision_bottom_left = Rect::new(ux, (1.0 - uy_top - uh).clamp(0.0, 1.0), uw, uh);
@@ -201,7 +201,7 @@ fn extract_winrt_lines(image: &RgbaImage, canvas_size: Size) -> Option<Vec<RawLi
             raw.oriented_width_pt = Some((uw * canvas_size.width).max(1.0));
             raw.oriented_height_pt = Some((uh * canvas_size.height).max(1.0));
         }
-        if text_angle.abs() > 75.0 || (box_rect.h as f64 > box_rect.w as f64 * 1.8 && trimmed.chars().count() >= 3) {
+        if (75.0..=105.0).contains(&text_angle.abs()) || (uh * canvas_size.height > uw * canvas_size.width * 1.8 && trimmed.chars().count() >= 3) {
             raw.is_vertical = true;
         }
         out.push(raw);

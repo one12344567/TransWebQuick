@@ -841,7 +841,7 @@ impl AppCoordinator {
                         cap.context.selection.chars().take(40).collect::<String>()
                     ),
                     Err(CaptureFailure::Unsupported | CaptureFailure::NoSelection)
-                if self.prefs.screen_ocr_fallback && pt_opt.is_some() => {
+                        if self.prefs.screen_ocr_fallback => {
                         let mon = monitor_for_point(pt);
                         let crop_rect = Rect::new(
                             (pt.x - 210.0 * mon.scale).floor(),

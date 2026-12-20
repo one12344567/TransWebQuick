@@ -187,8 +187,8 @@ pub fn extract_paddle_lines(image: &RgbaImage, canvas_size: Size) -> Option<Vec<
 
         let ux = (min_x / img_w).clamp(0.0, 1.0);
         let uy_top = (min_y / img_h).clamp(0.0, 1.0);
-        let uw = ((max_x - min_x) / img_w).clamp(0.001, 1.0 - ux);
-        let uh = ((max_y - min_y) / img_h).clamp(0.001, 1.0 - uy_top);
+        let uw = ((max_x - min_x) / img_w).min(1.0 - ux);
+        let uh = ((max_y - min_y) / img_h).min(1.0 - uy_top);
 
         let top_left_unit = Rect::new(ux, uy_top, uw, uh);
         let vision_bottom_left = Rect::new(ux, (1.0 - uy_top - uh).clamp(0.0, 1.0), uw, uh);
@@ -198,18 +198,19 @@ pub fn extract_paddle_lines(image: &RgbaImage, canvas_size: Size) -> Option<Vec<
         raw.vision_rect = Some(vision_bottom_left);
         raw.is_code_identifier = RegionBlockMerger::is_code_identifier(trimmed);
 
-        let dx = pts[1].0 - pts[0].0;
-        let dy = pts[1].1 - pts[0].1;
+        let dx = (pts[1].0 - pts[0].0) * canvas_size.width / img_w;
+        let dy = (pts[1].1 - pts[0].1) * canvas_size.height / img_h;
         let top_len = dx.hypot(dy);
-        let left_len = (pts[3].0 - pts[0].0).hypot(pts[3].1 - pts[0].1);
+        let left_len = ((pts[3].0 - pts[0].0) * canvas_size.width / img_w)
+            .hypot((pts[3].1 - pts[0].1) * canvas_size.height / img_h);
         let angle_deg = dy.atan2(dx).to_degrees();
         if angle_deg.abs() > 4.0 && angle_deg.abs() < 176.0 {
             raw.angle_deg = angle_deg;
-            raw.oriented_width_pt = Some((top_len / img_w * canvas_size.width).max(1.0));
-            raw.oriented_height_pt = Some((left_len / img_h * canvas_size.height).max(1.0));
+            raw.oriented_width_pt = Some(top_len.max(1.0));
+            raw.oriented_height_pt = Some(left_len.max(1.0));
         }
-        if angle_deg.abs() > 75.0
-            || (box_rect.h as f64 > box_rect.w as f64 * 1.8 && trimmed.chars().count() >= 3)
+        if (75.0..=105.0).contains(&angle_deg.abs())
+            || (uh * canvas_size.height > uw * canvas_size.width * 1.8 && trimmed.chars().count() >= 3)
         {
             raw.is_vertical = true;
         }
