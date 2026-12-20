@@ -2,6 +2,7 @@ name: Release Windows
 
 on:
   push:
+    branches: [feat/windows-rust]
     tags:
       - "v*"
   workflow_dispatch:
@@ -61,6 +62,7 @@ jobs:
             $env:PRESSTRANS_OCR_DIR = (Resolve-Path "windows/assets/ocr").Path
           }
           cargo test --workspace --manifest-path windows/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo clippy --workspace --all-targets --manifest-path windows/Cargo.toml -- -D warnings
 
       - name: Package portable ZIP and Inno Setup installer

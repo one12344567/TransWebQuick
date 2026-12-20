@@ -11,3 +11,5 @@ pub use endpoint::ServiceEndpoint;
 pub use engine::{ByteSource, CompletionStream, LookupEngine, LookupUpdate, StreamError};
 pub use policy::{ChineseMode, OutputLanguage, TextTarget, TranslationPolicy};
 pub use streamed_answer::StreamedAnswer;
+
+pub mod ocr_target;

@@ -27,9 +27,9 @@ impl RegionOcrBackend for WinRtRegionOcr {
             return Vec::new();
         }
         unsafe {
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            let initialized = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
             let lines = extract_winrt_lines(image, canvas_size).unwrap_or_default();
-            CoUninitialize();
+            if initialized { CoUninitialize(); }
             lines
         }
     }
@@ -214,7 +214,7 @@ struct AutoRegionOcr;
 
 impl RegionOcrBackend for AutoRegionOcr {
     fn extract_lines(&self, image: &RgbaImage, canvas_size: Size) -> Vec<RawLine> {
-        if let Some(lines) = crate::ocr_paddle::extract_paddle_lines(image, canvas_size) {
+        if let Some(lines) = crate::ocr_paddle::extract_paddle_lines(image, canvas_size).filter(|lines| !lines.is_empty()) {
             return lines;
         }
         WinRtRegionOcr.extract_lines(image, canvas_size)

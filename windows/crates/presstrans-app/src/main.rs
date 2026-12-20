@@ -11,6 +11,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use presstrans_core::favorites::Favorites;
 use presstrans_core::{
     CapturedContext, ContextBuilder, GlyphHighlight, HighlightGeometry, LookupEngine, LookupUpdate,
     OfflineDictionary, Point, Rect, RgbaImage, UsageLedger, UsageRecord,
@@ -52,6 +53,7 @@ use translator::translate_lookup;
 const WM_APP_DISPATCH: u32 = WM_APP + 30;
 
 enum UiEvent {
+    PanelAction(LookupAction),
     LookupUpdate {
         session_id: u64,
         update: LookupUpdate,
@@ -92,6 +94,7 @@ struct AppCoordinator {
     capture_status: String,
     dictionary: Option<Arc<OfflineDictionary>>,
     ledger: Option<Arc<UsageLedger>>,
+    favorites: Option<Favorites>,
 
     session_id: u64,
     active_cancel: Option<CancellationToken>,
@@ -272,6 +275,7 @@ impl AppCoordinator {
                 }
             }
         }
+        self.session_id = self.session_id.wrapping_add(1);
         if let Some(cancel) = self.active_cancel.take() {
             cancel.cancel();
         }
@@ -347,7 +351,8 @@ impl AppCoordinator {
                 highlight_rects = cap.highlight_rects;
                 captured_ctx = Some(cap.context);
             }
-            Err(CaptureFailure::Unsupported) if self.prefs.screen_ocr_fallback => {
+            Err(CaptureFailure::Unsupported | CaptureFailure::NoSelection)
+                if self.prefs.screen_ocr_fallback && pt_opt.is_some() => {
                 if let Some(p) = pt_opt {
                     let mon = monitor_for_point(p);
                     let crop_w = 420.0 * mon.scale;
@@ -358,6 +363,8 @@ impl AppCoordinator {
                         crop_w.round(),
                         crop_h.round(),
                     );
+                    if foreground_app().map(|app| app.pid) != Some(fg.pid) { return; }
+                    let Some(crop_rect) = crop_rect.intersection(mon.bounds) else { return };
                     if let Some(img) = capture_rect(crop_rect) {
                         if let Some((word, line, word_rect)) =
                             recognize_word_at_point(&img, crop_rect, p)
@@ -397,6 +404,7 @@ impl AppCoordinator {
             }
         }
 
+        if foreground_app().map(|app| app.pid) != Some(fg.pid) { return; }
         let mon = anchor
             .map(monitor_for_rect)
             .unwrap_or_else(|| monitor_for_point(cursor));
@@ -472,12 +480,14 @@ impl AppCoordinator {
         let cancel = CancellationToken::new();
         self.active_cancel = Some(cancel.clone());
         self.last_context = Some(ctx.clone());
+        let saved = self.favorites.as_ref().is_some_and(|db| db.contains(&ctx).unwrap_or(false));
 
         let online = self.online_available();
         self.panel.set_appearance(self.appearance_config());
         self.panel.model_mut(|m| {
             m.clear();
             m.selection = ctx.selection.clone();
+            m.saved = saved;
             m.source = ctx.source_app.clone();
             m.context = ctx.context.clone();
             m.limited = ctx.limited;
@@ -607,9 +617,17 @@ impl AppCoordinator {
 
         for ev in drained {
             match ev {
+                UiEvent::PanelAction(action) => {
+                    if self.panel.is_visible() { self.handle_panel_action(action); }
+                }
                 UiEvent::LookupUpdate { session_id, update } => {
                     if session_id != self.session_id {
                         continue;
+                    }
+                    if update.complete && !update.text.is_empty() {
+                        if let (Some(db), Some(ctx)) = (&self.favorites, &self.last_context) {
+                            if db.fill(ctx, &update.text).unwrap_or(0) > 0 { self.refresh_favorites(); }
+                        }
                     }
                     changed = true;
                     self.panel.model_mut(|m| {
@@ -704,6 +722,11 @@ impl AppCoordinator {
         }
     }
 
+    fn refresh_favorites(&self) {
+        let items = self.favorites.as_ref().and_then(|db| db.list().ok());
+        self.settings.push_favorites(items.as_deref());
+    }
+
     fn handle_settings_command(&mut self, cmd: SettingsCommand) {
         match cmd {
             SettingsCommand::UpdatePrefs { mut prefs } => {
@@ -765,6 +788,18 @@ impl AppCoordinator {
                     );
                 }
             }
+            SettingsCommand::LoadFavorites => self.refresh_favorites(),
+            SettingsCommand::RemoveFavorite { id } => {
+                if let Some(db) = &self.favorites {
+                    if db.remove(id).is_err() { self.settings.push_favorites(None); return; }
+                    if let Some(ctx) = &self.last_context {
+                        let saved = db.contains(ctx).unwrap_or(false);
+                        self.panel.model_mut(|m| m.saved = saved);
+                        if self.panel.is_visible() { self.panel.sync_layout(false); }
+                    }
+                }
+                self.refresh_favorites();
+            }
             SettingsCommand::LoadUsage { offset } => {
                 let now_secs = SystemTime::now()
                     .duration_since(UNIX_EPOCH)
@@ -805,7 +840,8 @@ impl AppCoordinator {
                         fg.name,
                         cap.context.selection.chars().take(40).collect::<String>()
                     ),
-                    Err(CaptureFailure::Unsupported) if self.prefs.screen_ocr_fallback => {
+                    Err(CaptureFailure::Unsupported | CaptureFailure::NoSelection)
+                if self.prefs.screen_ocr_fallback && pt_opt.is_some() => {
                         let mon = monitor_for_point(pt);
                         let crop_rect = Rect::new(
                             (pt.x - 210.0 * mon.scale).floor(),
@@ -850,6 +886,20 @@ impl AppCoordinator {
                     .model_mut(|m| m.context_expanded = !m.context_expanded);
                 self.panel.sync_layout(true);
             }
+            LookupAction::ToggleFavorite => {
+                let model = self.panel.model_snapshot();
+                let Some(ctx) = &self.last_context else { return };
+                if model.preview || ctx.selection != model.selection { return; }
+                let answer = if model.complete { model.answer.as_str() } else { "" };
+                match self.favorites.as_ref().and_then(|db| db.toggle(ctx, answer).ok()) {
+                    Some(saved) => {
+                        self.panel.model_mut(|m| m.saved = saved);
+                        self.refresh_favorites();
+                    }
+                    None => self.panel.model_mut(|m| { m.message = "收藏失败 / Could not save".into(); m.expanded = true; }),
+                }
+                self.panel.sync_layout(false);
+            }
             LookupAction::CopyMeaning => {
                 let (meaning, _) = self.panel.model_snapshot().answer_parts();
                 let _ = clipboard::copy_text(&meaning);
@@ -881,6 +931,12 @@ impl AppCoordinator {
                         m.loading = online;
                         m.complete = false;
                         m.message.clear();
+                        m.answer.clear();
+                        m.match_note.clear();
+                        m.dictionary_text.clear();
+                        m.dictionary_note.clear();
+                        m.usage_summary = None;
+                        m.offline = false;
                         if detail {
                             m.expanded = true;
                         }
@@ -1061,6 +1117,7 @@ fn main() {
         capture_status: String::new(),
         dictionary,
         ledger,
+        favorites: Favorites::open(AppPreferences::app_data_dir().join("favorites.sqlite")).ok(),
         session_id: 0,
         active_cancel: None,
         last_context: None,
@@ -1070,11 +1127,11 @@ fn main() {
 
     coord.borrow().sync_tray_tooltip();
 
-    let coord_for_actions = Rc::clone(&coord);
+    // Dispatch after the renderer releases its RefCell borrow (including menu clicks).
+    let panel_hwnd = coord_hwnd.0 as isize;
+    let panel_queue = Arc::clone(&coord.borrow().events);
     coord.borrow().panel.set_action_handler(move |action| {
-        if let Ok(mut c) = coord_for_actions.try_borrow_mut() {
-            c.handle_panel_action(action);
-        }
+        AppCoordinator::post_event(panel_hwnd, &panel_queue, UiEvent::PanelAction(action));
     });
 
     let hwnd_for_region = coord_hwnd.0 as isize;

@@ -2659,7 +2659,7 @@ checksum = "925383efa346730478fb4838dbe9137d2a47675ad789c546d150a6e1dd4ab31c"
 
 [[package]]
 name = "presstrans-app"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "futures-util",
  "presstrans-core",
@@ -2676,7 +2676,7 @@ dependencies = [
 
 [[package]]
 name = "presstrans-core"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "regex",
  "rusqlite",
@@ -2692,7 +2692,7 @@ dependencies = [
 
 [[package]]
 name = "presstrans-platform"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "base64 0.22.1",
  "image",
@@ -2707,7 +2707,7 @@ dependencies = [
 
 [[package]]
 name = "presstrans-render"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "presstrans-core",
  "presstrans-platform",
@@ -2717,7 +2717,7 @@ dependencies = [
 
 [[package]]
 name = "presstrans-settings-ui"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "presstrans-core",
  "presstrans-platform",
