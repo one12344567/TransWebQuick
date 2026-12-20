@@ -36,5 +36,18 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
-python3 scripts/sign-native.py "$APP"
+if [[ "${PRESSTRANS_RELEASE:-0}" == 1 ]]; then
+ # Build each slice independently so the native test executable stays runnable.
+ [[ "$(uname -m)" == arm64 ]]
+ intel=(--package-path native --scratch-path native/.build/intel --arch x86_64 -c release)
+ swift build "${intel[@]}" --product PressTrans
+ BIN="$APP/Contents/MacOS/PressTrans"
+ lipo -create native/.build/release/PressTrans "$(swift build "${intel[@]}" --show-bin-path)/PressTrans" -output "$BIN"
+ arches=" $(lipo -archs "$BIN") "
+ [[ "$arches" == *" arm64 "* && "$arches" == *" x86_64 "* ]]
+ codesign --force --timestamp=none --sign - "$APP"
+ codesign --verify --strict "$APP"
+else
+ python3 scripts/sign-native.py "$APP"
+fi
 printf 'Built: %s\n' "$APP"
