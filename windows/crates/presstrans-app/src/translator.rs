@@ -261,3 +261,60 @@ where
     )
     .await
 }
+
+/// Sends a lightweight non-streaming probe request to verify Base URL, model, and API key.
+/// Never includes the API key in returned error messages.
+pub async fn test_connection(base_url: &str, model: &str, api_key: &str) -> Result<u128, String> {
+    let key = api_key.trim();
+    if key.is_empty() {
+        return Err("请先输入 API Key（或先保存当前地址的密钥）".to_string());
+    }
+    let model = model.trim();
+    if model.is_empty() {
+        return Err("请先填写模型名称".to_string());
+    }
+    let Some(endpoint) = ServiceEndpoint::completion_url(base_url) else {
+        return Err("Base URL 格式无效，请填写以 https:// 开头的兼容地址".to_string());
+    };
+
+    let mut body = json!({
+        "model": model,
+        "stream": false,
+        "max_tokens": 4,
+        "temperature": 0.0,
+        "messages": [
+            { "role": "user", "content": "Hi" }
+        ]
+    });
+    if endpoint.host_str() == Some("api.deepseek.com") {
+        body["thinking"] = json!({ "type": "disabled" });
+    }
+
+    let start = std::time::Instant::now();
+    let resp = shared_http_client()
+        .post(endpoint)
+        .timeout(Duration::from_secs(12))
+        .header("Authorization", format!("Bearer {key}"))
+        .header("Content-Type", "application/json")
+        .json(&body)
+        .send()
+        .await
+        .map_err(|e| {
+            if e.is_timeout() {
+                "连接超时（12s），请检查网络或代理设置".to_string()
+            } else {
+                "未能连接到服务地址，请检查网络与 Base URL".to_string()
+            }
+        })?;
+
+    let status = resp.status().as_u16();
+    if status == 200 {
+        return Ok(start.elapsed().as_millis());
+    }
+    Err(match status {
+        401 | 403 => format!("HTTP {status}：API Key 无效或无权访问该模型"),
+        400 | 404 => format!("HTTP {status}：模型名称不存在或接口地址无效"),
+        429 => "HTTP 429：请求过于频繁或账户额度受限".to_string(),
+        _ => format!("HTTP {status}：服务暂时异常，请稍后重试"),
+    })
+}

@@ -1,11 +1,11 @@
 #ifndef AppVersion
-  #define AppVersion "3.1.0"
+  #define AppVersion "3.2.0"
 #endif
 #ifndef TagLabel
-  #define TagLabel "v3.1.0"
+  #define TagLabel "v3.2.0"
 #endif
 #ifndef SourceDir
-  #define SourceDir "..\..\dist\staging\PressTrans-v3.1.0-win-x64"
+  #define SourceDir "..\..\dist\staging\PressTrans-v3.2.0-win-x64"
 #endif
 #ifndef OutputDir
   #define OutputDir "..\..\dist"
@@ -86,7 +86,7 @@ Name: "{group}\Uninstall PressTrans"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\PressTrans"; Filename: "{app}\PressTrans.exe"; Tasks: desktopicon
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "PressTrans"; ValueData: """{app}\PressTrans.exe"""; Flags: uninsdeletevalue; Tasks: autostart
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "PressTrans"; ValueData: """{app}\PressTrans.exe"" --silent"; Flags: uninsdeletevalue; Tasks: autostart
 
 [Run]
 Filename: "{app}\PressTrans.exe"; Parameters: "--settings"; Description: "Open PressTrans Settings"; Flags: nowait postinstall skipifsilent

@@ -47,16 +47,19 @@ impl TokenUsage {
             }
         }
 
-        let input = count(obj.get("prompt_tokens"))?;
-        let output = count(obj.get("completion_tokens"))?;
+        let input = count(obj.get("prompt_tokens")).or_else(|| count(obj.get("input_tokens")))?;
+        let output =
+            count(obj.get("completion_tokens")).or_else(|| count(obj.get("output_tokens")))?;
         let total = count(obj.get("total_tokens")).unwrap_or(input + output);
         if total < input || total < output {
             return None;
         }
         let prompt = obj.get("prompt_tokens_details").and_then(Value::as_object);
+        let input_details = obj.get("input_tokens_details").and_then(Value::as_object);
         let completion = obj.get("completion_tokens_details").and_then(Value::as_object);
         let cached = count(obj.get("prompt_cache_hit_tokens"))
             .or_else(|| prompt.and_then(|p| count(p.get("cached_tokens"))))
+            .or_else(|| input_details.and_then(|p| count(p.get("cached_tokens"))))
             .filter(|&c| c <= input);
         let reasoning = completion
             .and_then(|c| count(c.get("reasoning_tokens")))
@@ -100,6 +103,7 @@ impl CompletionChunk {
         let finish_reason = choice
             .and_then(|c| c.get("finish_reason"))
             .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
             .map(ToString::to_string);
         Ok(Self {
             content,

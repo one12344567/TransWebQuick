@@ -201,7 +201,9 @@ fn extract_winrt_lines(image: &RgbaImage, canvas_size: Size) -> Option<Vec<RawLi
             raw.oriented_width_pt = Some((uw * canvas_size.width).max(1.0));
             raw.oriented_height_pt = Some((uh * canvas_size.height).max(1.0));
         }
-        if text_angle.abs() > 75.0 || (box_rect.h as f64 > box_rect.w as f64 * 1.8 && trimmed.chars().count() >= 3) {
+        if (text_angle.abs() >= 75.0 && text_angle.abs() <= 105.0)
+            || (box_rect.h as f64 > box_rect.w as f64 * 1.8 && trimmed.chars().count() >= 3)
+        {
             raw.is_vertical = true;
         }
         out.push(raw);
@@ -253,9 +255,63 @@ pub fn recognize_region_with_backend(
     }
 
     if let Some(ref sampler) = sampler {
-        let mut strokes: Vec<(usize, f64)> = Vec::new();
+        let px_to_pt = if image.height > 0 {
+            canvas_size.height / image.height as f64
+        } else {
+            1.0
+        };
+        let mut strokes: Vec<(usize, f64, f64)> = Vec::new();
         for (idx, line) in raw_lines.iter_mut().enumerate() {
-            if let Some(vr) = line.vision_rect {
+            let is_oriented = line.angle_deg.abs() > 4.0;
+            if is_oriented {
+                if let Some(q) = line.vision_quad {
+                    let (bg, fg) = sampler.sample_oriented_colors(q[0], q[1], q[2], q[3]);
+                    line.bg_hex = Some(bg);
+                    line.fg_hex = Some(fg);
+                } else if let Some(vr) = line.vision_rect {
+                    let (bg, fg) = sampler.sample_colors_vision(vr);
+                    line.bg_hex = Some(bg);
+                    line.fg_hex = Some(fg);
+                } else {
+                    let (bg, fg) = sampler.sample_colors_in_box(line.box_rect);
+                    line.bg_hex = Some(bg);
+                    line.fg_hex = Some(fg);
+                }
+                if line.is_vertical {
+                    line.font_pt = line
+                        .vision_rect
+                        .and_then(|vr| {
+                            sampler.estimate_font_pt_vision(
+                                vr,
+                                &line.text,
+                                canvas_size.height,
+                                Some(canvas_size.width),
+                                1,
+                                true,
+                            )
+                        })
+                        .or_else(|| line.oriented_height_pt.map(|h| (h * 0.72).max(6.5)));
+                } else {
+                    line.font_pt = line
+                        .oriented_height_pt
+                        .map(|h| (h * 0.72).max(6.5))
+                        .or_else(|| {
+                            line.vision_rect.and_then(|vr| {
+                                sampler.estimate_font_pt_vision(
+                                    vr,
+                                    &line.text,
+                                    canvas_size.height,
+                                    Some(canvas_size.width),
+                                    1,
+                                    false,
+                                )
+                            })
+                        });
+                }
+                line.clearance = None;
+                line.has_visual_companion = false;
+                line.has_left_icon = false;
+            } else if let Some(vr) = line.vision_rect {
                 let (bg, fg) = sampler.sample_colors_vision(vr);
                 line.bg_hex = Some(bg);
                 line.fg_hex = Some(fg);
@@ -270,9 +326,14 @@ pub fn recognize_region_with_backend(
                 line.clearance = Some(sampler.obstacle_free_clearance(vr, canvas_size));
                 line.has_visual_companion = sampler.has_visual_row_companion(vr, canvas_size);
                 line.has_left_icon = sampler.has_left_graphic_icon(vr, canvas_size);
-                let contrast = sampler.sample_line_contrast(vr);
-                if let Some(s_px) = sampler.measure_stroke_px(vr, contrast, line.is_vertical) {
-                    strokes.push((idx, s_px));
+                if !line.is_vertical && !RegionBlockMerger::is_numeric_or_symbolic(&line.text) {
+                    let contrast = sampler.sample_line_contrast(vr);
+                    if let Some(s_px) = sampler.measure_stroke_px(vr, contrast, false) {
+                        if let Some(fp) = line.font_pt.filter(|&p| p >= 6.0) {
+                            let sn = (s_px * px_to_pt) / fp;
+                            strokes.push((idx, s_px, sn));
+                        }
+                    }
                 }
             } else {
                 let (bg, fg) = sampler.sample_colors_in_box(line.box_rect);
@@ -289,15 +350,94 @@ pub fn recognize_region_with_backend(
             }
         }
 
-        if strokes.len() >= 2 {
-            let mut vals: Vec<f64> = strokes.iter().map(|&(_, s)| s).collect();
-            vals.sort_by(f64::total_cmp);
-            let median_stroke = vals[vals.len() / 2].max(0.4);
-            for (idx, stroke) in strokes {
-                let rel = stroke / median_stroke;
-                raw_lines[idx].relative_stroke = Some(rel);
-                if rel >= 1.24 {
-                    raw_lines[idx].is_bold_line = true;
+        // Font-size-normalized 40th-percentile baseline stroke width (1:1 parity with macOS).
+        if !strokes.is_empty() {
+            let mut weighted_norms: Vec<f64> = Vec::with_capacity(strokes.len() * 2);
+            for &(idx, _s_px, sn) in &strokes {
+                let words = raw_lines[idx].text.split_whitespace().count();
+                let rep = words.div_ceil(2).clamp(1, 6);
+                for _ in 0..rep {
+                    weighted_norms.push(sn);
+                }
+            }
+            weighted_norms.sort_by(f64::total_cmp);
+            let p40_idx = ((weighted_norms.len() - 1) as f64 * 0.40) as usize;
+            let baseline_stroke_norm = weighted_norms[p40_idx];
+
+            for &(idx, s_px, sn) in &strokes {
+                let mut same_size_px: Vec<f64> = strokes
+                    .iter()
+                    .filter_map(|&(j, other_s_px, _)| {
+                        let matches_size = match (raw_lines[idx].font_pt, raw_lines[j].font_pt) {
+                            (Some(p_a), Some(p_b)) => p_a.max(p_b) <= p_a.min(p_b) * 1.22,
+                            _ => {
+                                let ha = raw_lines[idx].box_rect.h;
+                                let hb = raw_lines[j].box_rect.h;
+                                let min_h = ha.min(hb).max(1);
+                                ha.max(hb) <= (min_h as f64 * 1.22) as i32 + 1
+                            }
+                        };
+                        matches_size.then_some(other_s_px)
+                    })
+                    .collect();
+
+                if same_size_px.len() >= 4 {
+                    same_size_px.sort_by(f64::total_cmp);
+                    let base_idx = ((same_size_px.len() - 1) as f64 * 0.40) as usize;
+                    let same_size_base_px = same_size_px[base_idx];
+                    if same_size_base_px > 0.0 {
+                        let rel = s_px / same_size_base_px;
+                        raw_lines[idx].relative_stroke = Some(rel);
+                        if rel >= 1.26 {
+                            raw_lines[idx].is_bold_line = true;
+                        }
+                    }
+                } else if baseline_stroke_norm > 0.0 {
+                    let rel = sn / baseline_stroke_norm;
+                    raw_lines[idx].relative_stroke = Some(rel);
+                    if raw_lines.len() >= 2 {
+                        if rel >= 1.30 {
+                            raw_lines[idx].is_bold_line = true;
+                        }
+                    } else if sn >= 0.165 {
+                        raw_lines[idx].is_bold_line = true;
+                    }
+                }
+            }
+        }
+    }
+
+    // UI Command Column Heuristic: when >= 3 left-icon single-word slugs align in one column
+    // and >= half are snake_case/kebab-case identifiers, keep all single-word ASCII slugs intact.
+    let icon_slug_indices: Vec<usize> = raw_lines
+        .iter()
+        .enumerate()
+        .filter_map(|(i, l)| {
+            (l.has_left_icon && !l.text.chars().any(char::is_whitespace)).then_some(i)
+        })
+        .collect();
+    if icon_slug_indices.len() >= 3 {
+        let mut xs: Vec<i32> = icon_slug_indices
+            .iter()
+            .map(|&i| raw_lines[i].box_rect.x)
+            .collect();
+        xs.sort_unstable();
+        let anchor_x = xs[xs.len() / 2];
+        let col_indices: Vec<usize> = icon_slug_indices
+            .into_iter()
+            .filter(|&i| (raw_lines[i].box_rect.x - anchor_x).abs() <= 18)
+            .collect();
+        let code_hits = col_indices
+            .iter()
+            .filter(|&&i| raw_lines[i].is_code_identifier)
+            .count();
+        if col_indices.len() >= 3 && code_hits * 2 >= col_indices.len() {
+            for line in &mut raw_lines {
+                if (line.box_rect.x - anchor_x).abs() <= 18
+                    && !line.text.chars().any(char::is_whitespace)
+                    && line.text.is_ascii()
+                {
+                    line.is_code_identifier = true;
                 }
             }
         }
@@ -340,6 +480,38 @@ pub fn infer_theme(image: Option<&RgbaImage>) -> SurfaceTheme {
         .and_then(RegionColorSampler::from_image)
         .map(|s| s.overall_theme)
         .unwrap_or(SurfaceTheme::Light)
+}
+
+/// Fast zero-allocation light/dark theme estimate sampling a 6x6 grid across the image.
+pub fn quick_infer_theme(image: &RgbaImage) -> SurfaceTheme {
+    if !image.is_valid() || image.width == 0 || image.height == 0 {
+        return SurfaceTheme::Light;
+    }
+    let w = image.width as usize;
+    let h = image.height as usize;
+    let mut dark_votes = 0usize;
+    let mut total = 0usize;
+    for ry in 0..6usize {
+        let y = ((ry * 2 + 1) * h) / 12;
+        let y = y.min(h - 1);
+        for rx in 0..6usize {
+            let x = ((rx * 2 + 1) * w) / 12;
+            let x = x.min(w - 1);
+            let idx = (y * w + x) * 4;
+            let luma = 0.2126 * image.data[idx] as f64
+                + 0.7152 * image.data[idx + 1] as f64
+                + 0.0722 * image.data[idx + 2] as f64;
+            if luma < 128.0 {
+                dark_votes += 1;
+            }
+            total += 1;
+        }
+    }
+    if dark_votes * 2 > total {
+        SurfaceTheme::Dark
+    } else {
+        SurfaceTheme::Light
+    }
 }
 
 pub fn apply_sampled_colors(

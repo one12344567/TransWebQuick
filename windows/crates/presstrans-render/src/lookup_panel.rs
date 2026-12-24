@@ -250,6 +250,7 @@ struct PanelInner {
     pointer_x: Option<f64>,
     points_up: bool,
     tip: f64,
+    scale: f64,
     panel_height: f64,
     height_motion: DisclosureMotion,
     detail_motion: DisclosureMotion,
@@ -285,6 +286,7 @@ impl LookupPanelWindow {
             pointer_x: None,
             points_up: true,
             tip: Self::TIP,
+            scale: 1.0,
             panel_height: LookupPlacement::MINIMUM_BODY_HEIGHT,
             height_motion: DisclosureMotion::new(LookupPlacement::MINIMUM_BODY_HEIGHT),
             detail_motion: DisclosureMotion::new(0.0),
@@ -366,16 +368,23 @@ impl LookupPanelWindow {
         self.inner.borrow().model.clone()
     }
 
-    pub fn show(&self, anchor: Option<Rect>, screen_work_area: Rect, cursor: Point) {
+    pub fn show(&self, anchor: Option<Rect>, screen_work_area: Rect, cursor: Point, scale: f64) {
+        let scale = scale.max(1.0);
+        let to_dip_rect = |r: Rect| Rect::new(r.x / scale, r.y / scale, r.width / scale, r.height / scale);
+        let anchor_dip = anchor.map(to_dip_rect);
+        let work_dip = to_dip_rect(screen_work_area);
+        let cursor_dip = Point::new(cursor.x / scale, cursor.y / scale);
+
         let mut st = self.inner.borrow_mut();
         st.stop_animation();
+        st.scale = scale;
         st.scroll_offset = 0.0;
         st.hovered = None;
         st.pressed = None;
 
-        let tip = if anchor.is_some() { Self::TIP } else { 0.0 };
-        let area = anchor.unwrap_or_else(|| Rect::new(cursor.x, cursor.y, 0.0, 0.0));
-        let placement = LookupPlacement::new_top_left(area, screen_work_area, tip);
+        let tip = if anchor_dip.is_some() { Self::TIP } else { 0.0 };
+        let area = anchor_dip.unwrap_or_else(|| Rect::new(cursor_dip.x, cursor_dip.y, 0.0, 0.0));
+        let placement = LookupPlacement::new_top_left(area, work_dip, tip);
         st.tip = tip;
         st.points_up = placement.below;
 
@@ -391,7 +400,7 @@ impl LookupPanelWindow {
         st.placement = Some(placement);
 
         let frame = placement.frame(body_h);
-        st.pointer_x = anchor.map(|a| (a.mid_x() - frame.min_x()).clamp(32.0, PANEL_WIDTH - 32.0));
+        st.pointer_x = anchor_dip.map(|a| (a.mid_x() - frame.min_x()).clamp(32.0, PANEL_WIDTH - 32.0));
         st.visible = true;
         st.render();
 
@@ -660,10 +669,12 @@ impl PanelInner {
             tip: self.tip,
         };
 
-        let win_x = (frame.min_x() - SHADOW_PAD).round() as i32;
-        let win_y = (frame.min_y() - SHADOW_PAD).round() as i32;
-        let win_w = (frame.width + SHADOW_PAD * 2.0).ceil() as i32;
-        let win_h = (frame.height + SHADOW_PAD * 2.0).ceil() as i32;
+        let scale = self.scale.max(1.0);
+        let win_x = ((frame.min_x() - SHADOW_PAD) * scale).round() as i32;
+        let win_y = ((frame.min_y() - SHADOW_PAD) * scale).round() as i32;
+        let win_w = ((frame.width + SHADOW_PAD * 2.0) * scale).ceil().max(1.0) as i32;
+        let win_h = ((frame.height + SHADOW_PAD * 2.0) * scale).ceil().max(1.0) as i32;
+        let dpi = (96.0 * scale) as f32;
 
         let body = geom.body_rect();
         let dark = self.appearance.effective_dark();
@@ -710,7 +721,7 @@ impl PanelInner {
         let mut new_hits: Vec<HitZone> = Vec::new();
         let mut computed_max_scroll = 0.0_f64;
 
-        let _ = d2d.update_layered_d2d(self.hwnd, win_x, win_y, win_w, win_h, 255, |target| unsafe {
+        let _ = d2d.update_layered_d2d_dpi(self.hwnd, win_x, win_y, win_w, win_h, dpi, 255, |target| unsafe {
             // Soft outer drop shadow rings
             for step in (1..=4).rev() {
                 let expand = step as f32 * 1.5;
@@ -1480,9 +1491,10 @@ unsafe extern "system" fn panel_wnd_proc(
             LRESULT(0)
         }
         WM_MOUSEMOVE => {
-            let x = (lparam.0 as i32 & 0xFFFF) as i16 as f64;
-            let y = ((lparam.0 as i32 >> 16) & 0xFFFF) as i16 as f64;
             let mut st = inner_rc.borrow_mut();
+            let scale = st.scale.max(1.0);
+            let x = (lparam.0 as i32 & 0xFFFF) as i16 as f64 / scale;
+            let y = ((lparam.0 as i32 >> 16) & 0xFFFF) as i16 as f64 / scale;
             if !st.tracking_mouse {
                 let mut tme = TRACKMOUSEEVENT {
                     cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32,
@@ -1515,9 +1527,10 @@ unsafe extern "system" fn panel_wnd_proc(
             LRESULT(0)
         }
         WM_LBUTTONDOWN => {
-            let x = (lparam.0 as i32 & 0xFFFF) as i16 as f64;
-            let y = ((lparam.0 as i32 >> 16) & 0xFFFF) as i16 as f64;
             let mut st = inner_rc.borrow_mut();
+            let scale = st.scale.max(1.0);
+            let x = (lparam.0 as i32 & 0xFFFF) as i16 as f64 / scale;
+            let y = ((lparam.0 as i32 >> 16) & 0xFFFF) as i16 as f64 / scale;
             let hit = st.hit_test(x, y);
             if st.pressed != hit {
                 st.pressed = hit;
@@ -1526,10 +1539,11 @@ unsafe extern "system" fn panel_wnd_proc(
             LRESULT(0)
         }
         WM_LBUTTONUP => {
-            let x = (lparam.0 as i32 & 0xFFFF) as i16 as f64;
-            let y = ((lparam.0 as i32 >> 16) & 0xFFFF) as i16 as f64;
             let action_or_menu = {
                 let mut st = inner_rc.borrow_mut();
+                let scale = st.scale.max(1.0);
+                let x = (lparam.0 as i32 & 0xFFFF) as i16 as f64 / scale;
+                let y = ((lparam.0 as i32 >> 16) & 0xFFFF) as i16 as f64 / scale;
                 let hit = st.hit_test(x, y);
                 let clicked = st.pressed.take().filter(|&p| Some(p) == hit);
                 if clicked.is_some() {

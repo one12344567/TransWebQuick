@@ -13,36 +13,80 @@ pub mod screen_capture;
 pub mod tray;
 pub mod uia_capture;
 
-pub use credentials::{CredentialError, Credentials};
+pub use credentials::{
+    repair_app_data_permissions, restore_inherited_dacl, CredentialError, Credentials,
+};
 pub use dpi::{
     current_process_id, cursor_position, enable_per_monitor_v2_dpi, enumerate_monitors,
     foreground_app, monitor_for_point, monitor_for_rect, reduce_motion_enabled, system_dark_mode,
     ForegroundApp, MonitorInfo,
 };
 pub use hooks::{
-    set_trigger_mode, start_dismissal_hooks, start_trigger_hook, stop_dismissal_hooks,
-    stop_trigger_hook, WM_APP_DISMISS_POPUP, WM_APP_TRIGGER_LOOKUP,
+    set_dismissal_paused, set_trigger_mode, start_dismissal_hooks, start_trigger_hook,
+    stop_dismissal_hooks, stop_trigger_hook, WM_APP_DISMISS_POPUP, WM_APP_TRIGGER_LOOKUP,
 };
 pub use hotkey::{
     register_default_hotkeys, unregister_all, HotkeyStatus, HOTKEY_POINTER, HOTKEY_REGION,
     HOTKEY_SELECTION,
 };
-pub use ocr_paddle::{resolve_ocr_model_dir, PaddleRegionOcr};
+pub use ocr_paddle::{resolve_ocr_model_dir, warmup_ocr_engine, PaddleRegionOcr};
 pub use ocr_region::{
-    apply_sampled_colors, crop_rgba, encode_jpeg_data_url, infer_theme, recognize_region,
-    recognize_region_with_backend, RegionOcrBackend, WinRtRegionOcr,
+    apply_sampled_colors, crop_rgba, encode_jpeg_data_url, infer_theme, quick_infer_theme,
+    recognize_region, recognize_region_with_backend, RegionOcrBackend, WinRtRegionOcr,
 };
 pub use ocr_winrt::recognize_word_at_point;
 pub use preferences::{
-    AppPreferences, PopupFont, PopupInk, PopupStyle, RegionTranslationRoute, ServiceProvider,
-    SettingsStyle, TriggerMode,
+    AppPreferences, PopupFont, PopupInk, PopupStyle, PrefsPatch, RegionInteractionMode,
+    RegionTranslationRoute, ServiceProvider, SettingsStyle, TriggerMode,
 };
 pub use screen_capture::capture_rect;
 pub use tray::{
     TrayIcon, TrayMenuItem, CMD_HIDE_TRAY, CMD_LOOKUP_SELECTION, CMD_MANUAL_LOOKUP,
-    CMD_PREVIEW_POPUP, CMD_QUIT, CMD_REGION_DEMO, CMD_REGION_TRANSLATE, CMD_SETTINGS, WM_APP_TRAY,
+    CMD_PREVIEW_POPUP, CMD_QUIT, CMD_REGION_DEMO, CMD_REGION_TRANSLATE, CMD_SETTINGS,
+    TRAY_BALLOON_CLICK, WM_APP_TRAY,
 };
 pub use uia_capture::{CaptureFailure, CaptureResult, UiaCaptureService};
+
+#[repr(C)]
+#[derive(Default)]
+struct CTm {
+    tm_sec: i32,
+    tm_min: i32,
+    tm_hour: i32,
+    tm_mday: i32,
+    tm_mon: i32,
+    tm_year: i32,
+    tm_wday: i32,
+    tm_yday: i32,
+    tm_isdst: i32,
+}
+
+extern "C" {
+    fn _localtime64_s(tm: *mut CTm, time: *const i64) -> i32;
+    fn _mktime64(tm: *mut CTm) -> i64;
+}
+
+/// Returns the Unix timestamp (seconds) of today's local timezone midnight (`00:00:00`).
+pub fn local_day_start_unix_secs() -> f64 {
+    let now_secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let mut tm = CTm::default();
+    unsafe {
+        if _localtime64_s(&mut tm, &now_secs) == 0 {
+            tm.tm_hour = 0;
+            tm.tm_min = 0;
+            tm.tm_sec = 0;
+            tm.tm_isdst = -1;
+            let midnight = _mktime64(&mut tm);
+            if midnight >= 0 {
+                return midnight as f64;
+            }
+        }
+    }
+    (now_secs - now_secs.rem_euclid(86_400)) as f64
+}
 
 #[cfg(test)]
 mod tests {
@@ -74,6 +118,31 @@ mod tests {
     }
 
     #[test]
+    fn default_online_enabled_and_prefs_patch_preserves_other_fields() {
+        let mut prefs = AppPreferences::default();
+        assert!(prefs.online_enabled);
+        prefs.provider = ServiceProvider::OpenAI;
+        prefs.base_url = ServiceProvider::OpenAI.base_url().to_string();
+        prefs.model = "gpt-4.1-mini".to_string();
+
+        let patch: PrefsPatch =
+            serde_json::from_str(r#"{"region_interaction_mode":"select_text","popup_font_size":99.0,"popup_opacity":0.2}"#)
+                .unwrap();
+        patch.apply_to(&mut prefs);
+
+        assert_eq!(
+            prefs.region_interaction_mode,
+            RegionInteractionMode::SelectText
+        );
+        assert!(prefs.online_enabled);
+        assert_eq!(prefs.provider, ServiceProvider::OpenAI);
+        assert_eq!(prefs.base_url, ServiceProvider::OpenAI.base_url());
+        assert_eq!(prefs.model, "gpt-4.1-mini");
+        assert_eq!(prefs.popup_font_size, 24.0);
+        assert_eq!(prefs.popup_opacity, 0.80);
+    }
+
+    #[test]
     fn credentials_endpoint_binding_and_atomic_save() {
         let dir = std::env::temp_dir().join(format!("presstrans-cred-{}", std::process::id()));
         let path = dir.join("provider.json");
@@ -88,6 +157,88 @@ mod tests {
         assert!(Credentials::save_to(&path, "bad\nkey", "https://api.deepseek.com").is_err());
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn credentials_save_preserves_sibling_usage_sqlite_and_repairs_dacl() {
+        let dir = std::env::temp_dir().join(format!("presstrans-dacl-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db_path = dir.join("usage.sqlite");
+        let cred_path = dir.join("provider.json");
+
+        let ledger = presstrans_core::UsageLedger::open(&db_path).unwrap();
+        ledger
+            .save(&presstrans_core::UsageRecord::new(
+                "DeepSeek",
+                "deepseek-flash",
+                false,
+                "completed",
+                Some(presstrans_core::TokenUsage::new(10, 5, 15, None, None)),
+            ))
+            .unwrap();
+        drop(ledger);
+
+        // Saving API key must NOT break sibling usage.sqlite permissions.
+        Credentials::save_to(&cred_path, "sk-test-dacl-123456", "https://api.deepseek.com").unwrap();
+        let ledger2 = presstrans_core::UsageLedger::open(&db_path).unwrap();
+        assert_eq!(ledger2.page(0, 10, 0.0).unwrap().total, 15);
+        drop(ledger2);
+
+        // Simulate older broken builds locking down the shared folder, then verify repair restores access.
+        credentials::restrict_owner_only(&dir);
+        credentials::restore_inherited_dacl(&dir);
+        credentials::restore_inherited_dacl(&db_path);
+        let ledger3 = presstrans_core::UsageLedger::open(&db_path).unwrap();
+        ledger3
+            .save(&presstrans_core::UsageRecord::new(
+                "DeepSeek",
+                "deepseek-flash",
+                false,
+                "completed",
+                Some(presstrans_core::TokenUsage::new(20, 10, 30, None, None)),
+            ))
+            .unwrap();
+        assert_eq!(ledger3.page(0, 10, 0.0).unwrap().total, 45);
+        drop(ledger3);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn local_day_start_is_within_24h_of_now() {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs_f64();
+        let start = local_day_start_unix_secs();
+        assert_eq!(start.fract(), 0.0);
+        let diff = now - start;
+        assert!((0.0..86_400.0).contains(&diff), "diff={diff}, start={start}, now={now}");
+    }
+
+    #[test]
+    fn region_interaction_mode_round_trip_and_default() {
+        let missing: AppPreferences = serde_json::from_str(r#"{"online_enabled":false}"#).unwrap();
+        assert_eq!(
+            missing.region_interaction_mode,
+            RegionInteractionMode::ClickCopy
+        );
+
+        let prefs = AppPreferences {
+            region_interaction_mode: RegionInteractionMode::SelectText,
+            ..Default::default()
+        };
+        let json = serde_json::to_string(&prefs).unwrap();
+        assert!(json.contains(r#""region_interaction_mode":"select_text""#));
+        let loaded: AppPreferences = serde_json::from_str(&json).unwrap();
+        assert_eq!(
+            loaded.region_interaction_mode,
+            RegionInteractionMode::SelectText
+        );
+
+        let click_json = serde_json::to_string(&RegionInteractionMode::ClickCopy).unwrap();
+        assert_eq!(click_json, r#""click_copy""#);
     }
 
     #[test]

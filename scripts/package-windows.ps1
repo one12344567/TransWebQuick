@@ -16,7 +16,7 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
     if ($CargoText -match '(?m)^version\s*=\s*"([^"]+)"') {
         $Version = $Matches[1]
     } else {
-        $Version = "3.1.0"
+        $Version = "3.2.0"
     }
 }
 
@@ -25,7 +25,7 @@ $TagLabel = "v$CleanVersion"
 if ($CleanVersion -match '^(\d+\.\d+\.\d+)') {
     $NumericVersion = $Matches[1]
 } else {
-    $NumericVersion = "3.1.0"
+    $NumericVersion = "3.2.0"
 }
 
 if (-not $SkipBuild) {

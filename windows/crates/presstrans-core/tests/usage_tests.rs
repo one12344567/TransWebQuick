@@ -25,6 +25,26 @@ fn usage_parsing_and_ledger_checks() {
     assert_eq!(partial.content.as_deref(), Some("hello"));
     assert!(partial.usage.is_none());
 
+    // Empty finish_reason string from relays/proxies must be treated as None.
+    let empty_finish = CompletionChunk::parse(
+        r#"{"choices":[{"delta":{"content":"hi"},"finish_reason":""}],"usage":null}"#,
+    )
+    .unwrap();
+    assert_eq!(empty_finish.content.as_deref(), Some("hi"));
+    assert!(empty_finish.finish_reason.is_none());
+
+    // Responses-style input_tokens/output_tokens fallback and cached details.
+    let alt_usage = TokenUsage::parse(&json!({
+        "input_tokens": 120,
+        "output_tokens": 30,
+        "input_tokens_details": { "cached_tokens": 48 }
+    }))
+    .unwrap();
+    assert_eq!(alt_usage.input, 120);
+    assert_eq!(alt_usage.output, 30);
+    assert_eq!(alt_usage.total, 150);
+    assert_eq!(alt_usage.cached, Some(48));
+
     assert!(TokenUsage::parse(&json!({"prompt_tokens": false, "completion_tokens": 1})).is_none());
     assert!(TokenUsage::parse(&json!({"prompt_tokens": -1, "completion_tokens": 1})).is_none());
     assert!(TokenUsage::parse(&json!({"prompt_tokens": "100", "completion_tokens": 1})).is_none());

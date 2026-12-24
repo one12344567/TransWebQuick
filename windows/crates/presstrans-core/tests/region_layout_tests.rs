@@ -671,3 +671,207 @@ fn region_layout_protocol_and_solver_and_codecs() {
         Size::new(504.0, 325.0),
     ));
 }
+
+#[test]
+fn balanced_chunks_and_compact_update_edge_cases() {
+    let mk_blocks = |n: usize| -> Vec<LayoutTextBlock> {
+        (0..n)
+            .map(|i| {
+                LayoutTextBlock::new(
+                    format!("b{}", i + 1),
+                    NormalizedBox::new(10, (i as i32 * 20) % 900, 300, 20),
+                    format!("Line {}", i + 1),
+                    format!("Line {}", i + 1),
+                )
+            })
+            .collect()
+    };
+
+    assert!(RegionTranslationCodec::partition_balanced_chunks(&[]).is_empty());
+    let c1: Vec<usize> = RegionTranslationCodec::partition_balanced_chunks(&mk_blocks(8))
+        .iter()
+        .map(Vec::len)
+        .collect();
+    assert_eq!(c1, vec![8]);
+
+    let c2: Vec<usize> = RegionTranslationCodec::partition_balanced_chunks(&mk_blocks(9))
+        .iter()
+        .map(Vec::len)
+        .collect();
+    assert_eq!(c2, vec![5, 4]);
+
+    let c3: Vec<usize> = RegionTranslationCodec::partition_balanced_chunks(&mk_blocks(21))
+        .iter()
+        .map(Vec::len)
+        .collect();
+    assert_eq!(c3, vec![7, 7, 7]);
+
+    let c4: Vec<usize> = RegionTranslationCodec::partition_balanced_chunks(&mk_blocks(35))
+        .iter()
+        .map(Vec::len)
+        .collect();
+    assert_eq!(c4, vec![9, 9, 9, 8]);
+
+    let raw_stream = "- `b1`|你好世界\n* [b2]|[C] 图表标签\n• **b3**|保留 **加粗**\nb4: 尚未结束";
+    let partial = RegionTranslationCodec::parse_compact_updates(raw_stream, false);
+    assert_eq!(partial.get("b1").map(String::as_str), Some("你好世界"));
+    assert_eq!(partial.get("b2").map(String::as_str), Some("图表标签"));
+    assert_eq!(partial.get("b3").map(String::as_str), Some("保留 **加粗**"));
+    assert!(!partial.contains_key("b4"));
+
+    let raw_final = "b1: 冒号译文\nb2：中文冒号译文\n- `b3`|竖线译文";
+    let final_map = RegionTranslationCodec::parse_compact_updates(raw_final, true);
+    assert_eq!(final_map.get("b1").map(String::as_str), Some("冒号译文"));
+    assert_eq!(final_map.get("b2").map(String::as_str), Some("中文冒号译文"));
+    assert_eq!(final_map.get("b3").map(String::as_str), Some("竖线译文"));
+}
+
+#[test]
+fn oriented_solver_handles_tilted_vertical_and_upside_down_blocks() {
+    let mk_oriented = |id: &str, angle: f64, is_vert: bool, tw: f64, th: f64, text: &str| {
+        let mut b = LayoutTextBlock::new(
+            id,
+            NormalizedBox::new(350, 350, 260, 120),
+            text,
+            text,
+        );
+        b.angle_deg = angle;
+        b.is_vertical = is_vert;
+        b.oriented_width_pt = Some(tw);
+        b.oriented_height_pt = Some(th);
+        b.font_pt = Some(13.0);
+        b
+    };
+
+    let doc = RegionTranslationDocument::new(
+        SourceMode::TextLLM,
+        CanvasSize::new(600.0, 400.0),
+        SurfaceTheme::Light,
+        vec![
+            mk_oriented("tilt_pos", 30.0, false, 140.0, 20.0, "倾斜标签"),
+            mk_oriented("tilt_neg", -30.0, false, 140.0, 20.0, "反向倾斜"),
+            mk_oriented("vert_neg", -90.0, true, 160.0, 22.0, "纵轴标签"),
+            mk_oriented("vert_pos", 90.0, true, 160.0, 22.0, "右侧纵轴"),
+            mk_oriented("flip_180", 180.0, false, 150.0, 20.0, "倒置文字"),
+            mk_oriented("wrap_200", 200.0, false, 150.0, 20.0, "归一化角度"),
+        ],
+    );
+    let solved = RegionLayoutSolver::solve(&doc, Size::new(600.0, 400.0));
+    assert_eq!(solved.len(), 6);
+
+    assert!((solved[0].angle_deg - 30.0).abs() < 0.01);
+    assert!((solved[1].angle_deg + 30.0).abs() < 0.01);
+    assert!((solved[2].angle_deg + 90.0).abs() < 0.01);
+    assert!((solved[3].angle_deg - 90.0).abs() < 0.01);
+    assert!((solved[4].angle_deg - 180.0).abs() < 0.01);
+    // 200 deg normalizes into (-180, 180] as -160 deg.
+    assert!((solved[5].angle_deg + 160.0).abs() < 0.01);
+
+    // 180-deg block must NOT use vertical cross-axis height inflation.
+    assert!(solved[4].frame.width >= 150.0);
+    assert!((solved[4].erase_frame.width - 153.0).abs() < 0.01);
+    assert!((solved[4].erase_frame.height - 22.5).abs() < 0.01);
+    // Vertical blocks also get tightened (true_w + 3.0, true_h + 2.5) erase patch.
+    assert!((solved[2].erase_frame.width - 163.0).abs() < 0.01);
+    assert!((solved[2].erase_frame.height - 24.5).abs() < 0.01);
+}
+
+#[test]
+fn labeled_wide_prose_and_dbnet_overlap_merge_without_breaking_tables() {
+    // (a) Bold metadata label beside line 1 of a 12-line wide abstract with -13..-16 DBNet overlaps.
+    let mut lines: Vec<RawLine> = Vec::new();
+    let mut label = RawLine::new(NormalizedBox::new(72, 453, 40, 44), "摘要：");
+    label.is_bold_line = true;
+    label.has_visual_companion = true;
+    label.font_pt = Some(11.6);
+    label.bg_hex = Some("#FFFFFF".into());
+    label.fg_hex = Some("#111111".into());
+    lines.push(label);
+
+    let abs_specs: &[(i32, i32, i32, &str)] = &[
+        (132, 449, 56, "As the use of head-mounted displays becomes common, concerns about visual"),
+        (135, 489, 40, "HMDs are known to induce greater fatigue than traditional 2D displays. To"),
+        (137, 526, 33, "fatigue in real time from continuously monitored objective measures. We"),
+        (135, 555, 40, "manipulated motion and brightness to induce varying levels of visual"),
+        (135, 587, 40, "tracking data. Fifty-two participants took part in the study, providing"),
+        (135, 620, 40, "they watched video content in VR. Based on the recorded data, we built a"),
+        (135, 655, 38, "using a 30-second window of eye-related metrics. The proposed model"),
+        (137, 689, 35, "achieved competitive predictive performance under cross-validation,"),
+        (135, 720, 40, "indicating that the predictive signal resides primarily in eye-tracking."),
+        (131, 747, 54, "Moreover, explainable importance analysis converged on blink counts as"),
+        (135, 787, 38, "the most informative signal with fixation duration as a supporting"),
+        (135, 818, 40, "contributor through temporal multivariate interactions across viewing."),
+    ];
+    for &(x, y, h, text) in abs_specs {
+        let mut l = RawLine::new(NormalizedBox::new(x, y, 800, h), text);
+        l.font_pt = Some(12.0);
+        l.bg_hex = Some("#FFFFFF".into());
+        l.fg_hex = Some("#222222".into());
+        lines.push(l);
+    }
+
+    let merged = RegionBlockMerger::merge(&lines, Some("#FFFFFF"), Some(1000.0), None);
+    assert_eq!(merged.len(), 2, "expected label + 1 merged abstract block, got {}", merged.len());
+    assert_eq!(merged[0].source, "摘要：");
+    assert_eq!(merged[0].lines, 1);
+    assert_eq!(merged[1].lines, 12);
+
+    // (b) 2-line bold title with -17 DBNet overlap (min_h = 48 -> -35% overlap).
+    let mut t1 = RawLine::new(
+        NormalizedBox::new(71, 63, 842, 71),
+        "Predicting dynamic visual fatigue during passive video viewing in virtual reality",
+    );
+    t1.is_bold_line = true;
+    t1.font_pt = Some(18.0);
+    t1.bg_hex = Some("#FFFFFF".into());
+    t1.fg_hex = Some("#111111".into());
+    let mut t2 = RawLine::new(
+        NormalizedBox::new(74, 117, 415, 48),
+        "temporal attention-based deep learning model",
+    );
+    t2.is_bold_line = true;
+    t2.font_pt = Some(19.0);
+    t2.bg_hex = Some("#FFFFFF".into());
+    t2.fg_hex = Some("#111111".into());
+    let title_merged = RegionBlockMerger::merge(&[t1, t2], Some("#FFFFFF"), Some(1000.0), None);
+    assert_eq!(title_merged.len(), 1);
+    assert_eq!(title_merged[0].lines, 2);
+
+    // (c) Same-row fragments with close mid_y MUST NOT merge vertically even with gap >= min_gap.
+    let mut r1 = RawLine::new(NormalizedBox::new(100, 200, 200, 40), "Left column text");
+    r1.font_pt = Some(12.0);
+    let mut r2 = RawLine::new(NormalizedBox::new(120, 218, 220, 40), "Overlapping row text");
+    r2.font_pt = Some(12.0);
+    // vertical_overlap = 240 - 218 = 22 -> 0.55 >= 0.45, and mid_y diff = 18 <= 20
+    let same_row = RegionBlockMerger::merge(&[r1, r2], Some("#FFFFFF"), Some(600.0), None);
+    assert_eq!(same_row.len(), 2, "same-row fragments must stay separate");
+
+    // (d) Boundary check around overlap/min_h (0.40 merges, 0.45 stays separate even if gap >= min_gap).
+    let mut m1 = RawLine::new(NormalizedBox::new(100, 300, 500, 60), "Upper taller box");
+    m1.font_pt = Some(12.0);
+    let mut m2 = RawLine::new(NormalizedBox::new(110, 344, 500, 40), "Lower slight overlap");
+    m2.font_pt = Some(12.0);
+    // min_h = 40, gap = 344 - 360 = -16 >= -18, overlap/min_h = 16/40 = 0.40 < 0.45 -> merges.
+    let mut m3 = RawLine::new(NormalizedBox::new(100, 400, 500, 20), "Tight box A");
+    m3.font_pt = Some(12.0);
+    let mut m4 = RawLine::new(NormalizedBox::new(110, 411, 500, 20), "Tight box B");
+    m4.font_pt = Some(12.0);
+    // min_h = 20, gap = 411 - 420 = -9 >= -9, overlap/min_h = 9/20 = 0.45 >= 0.45 -> stays separate.
+    let tight_mid = RegionBlockMerger::merge(&[m1, m2], Some("#FFFFFF"), Some(600.0), None);
+    assert_eq!(tight_mid.len(), 1);
+    let same_mid = RegionBlockMerger::merge(&[m3, m4], Some("#FFFFFF"), Some(600.0), None);
+    assert_eq!(same_mid.len(), 2);
+
+    // (e) Narrow labeled rows (w < 460) keep the 2-line cap intact.
+    let mut n_lbl = RawLine::new(NormalizedBox::new(40, 100, 80, 32), "Field:");
+    n_lbl.is_bold_line = true;
+    n_lbl.has_visual_companion = true;
+    let mut n1 = RawLine::new(NormalizedBox::new(140, 100, 220, 32), "First narrow line");
+    n1.has_visual_companion = true;
+    let n2 = RawLine::new(NormalizedBox::new(140, 134, 220, 32), "Second narrow line");
+    let n3 = RawLine::new(NormalizedBox::new(140, 168, 220, 32), "Third narrow row");
+    let narrow = RegionBlockMerger::merge(&[n_lbl, n1, n2, n3], Some("#FFFFFF"), Some(600.0), None);
+    assert_eq!(narrow.len(), 3, "narrow companion block must stay capped at 2 lines");
+    assert_eq!(narrow[1].lines, 2);
+    assert_eq!(narrow[2].lines, 1);
+}

@@ -7,8 +7,8 @@ use windows::Win32::Graphics::Gdi::{
     BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP,
 };
 use windows::Win32::UI::Shell::{
-    Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY,
-    NOTIFYICONDATAW,
+    Shell_NotifyIconW, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_INFO, NIM_ADD, NIM_DELETE,
+    NIM_MODIFY, NIN_BALLOONUSERCLICK, NOTIFYICONDATAW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreateIconIndirect, CreatePopupMenu, DestroyIcon, DestroyMenu, GetCursorPos,
@@ -17,6 +17,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 pub const WM_APP_TRAY: u32 = WM_APP + 10;
+pub const TRAY_BALLOON_CLICK: u32 = NIN_BALLOONUSERCLICK;
 
 pub const CMD_REGION_TRANSLATE: u32 = 1001;
 pub const CMD_REGION_DEMO: u32 = 1002;
@@ -78,6 +79,22 @@ impl TrayIcon {
         }
         unsafe {
             let nid = build_nid(self.hwnd, self.icon, tooltip);
+            let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
+        }
+    }
+
+    pub fn show_balloon(&self, title: &str, body: &str) {
+        if !self.visible {
+            return;
+        }
+        unsafe {
+            let mut nid = build_nid(self.hwnd, self.icon, title);
+            nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_INFO;
+            nid.dwInfoFlags = NIIF_INFO;
+            let title_wide: Vec<u16> = OsStr::new(title).encode_wide().take(63).collect();
+            nid.szInfoTitle[..title_wide.len()].copy_from_slice(&title_wide);
+            let body_wide: Vec<u16> = OsStr::new(body).encode_wide().take(255).collect();
+            nid.szInfo[..body_wide.len()].copy_from_slice(&body_wide);
             let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
         }
     }

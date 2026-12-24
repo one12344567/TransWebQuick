@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 
-use crate::geometry::{Rect, Size};
+use crate::geometry::{Point, Rect, Size};
 use super::RegionMathParser;
 
 static CODE_IDENT_RE: LazyLock<Regex> =
@@ -340,6 +340,7 @@ pub struct RawLine {
     pub fg_hex: Option<String>,
     pub font_pt: Option<f64>,
     pub vision_rect: Option<Rect>,
+    pub vision_quad: Option<[Point; 4]>,
     pub has_visual_companion: bool,
     pub clearance: Option<NormalizedBox>,
     pub is_bold_line: bool,
@@ -364,6 +365,7 @@ impl RawLine {
             fg_hex: None,
             font_pt: None,
             vision_rect: None,
+            vision_quad: None,
             has_visual_companion: false,
             clearance: None,
             is_bold_line: false,
@@ -887,7 +889,7 @@ impl RegionBlockMerger {
                 let cluster_is_vertical = cluster
                     .lines
                     .iter()
-                    .all(|l| l.is_vertical || l.angle_deg.abs() >= 75.0);
+                    .all(|l| l.is_vertical || (l.angle_deg.abs() >= 75.0 && l.angle_deg.abs() <= 105.0));
                 let cluster_angle_deg = if cluster.lines.len() == 1 {
                     let a = cluster.lines[0].angle_deg;
                     if a.abs() > 4.0 {
@@ -1238,10 +1240,13 @@ impl RegionBlockMerger {
             }
 
             let gap = line.box_rect.y - prev.bottom();
-            let min_gap = -(min_h / 4).max(4);
+            let min_gap = -((min_h as f64 * 0.44).round() as i32).max(6);
             let tight_limit = ((max_h as f64 * 0.50) as i32).max(6);
             let prose_limit = ((max_h as f64 * 1.02) as i32).max(10);
             if gap < min_gap || gap > prose_limit {
+                continue;
+            }
+            if gap < 0 && line.box_rect.mid_y() <= prev.mid_y() + (min_h / 2) {
                 continue;
             }
 
@@ -1258,7 +1263,11 @@ impl RegionBlockMerger {
                 }
             }
 
-            if cluster.has_companion || has_companion {
+            let is_wide_labeled_prose = !has_companion
+                && !cluster.has_numeric_companion
+                && cluster.box_rect.w >= 460
+                && prev.w >= 460;
+            if (cluster.has_companion || has_companion) && !is_wide_labeled_prose {
                 if cluster.has_companion
                     && has_companion
                     && (cluster.has_numeric_companion || has_numeric_companion)
@@ -1917,13 +1926,20 @@ impl RegionLayoutSolver {
             let floor_pt = if raw_sizes[index] < 10.5 { 7.5 } else { 10.0 };
             let mut font_size = clustered_sizes[index].clamp(floor_pt, 34.0);
 
-            let effective_angle = if block.angle_deg.abs() > 4.0 {
+            let raw_angle = if block.angle_deg.abs() > 4.0 {
                 block.angle_deg
             } else if block.is_vertical {
                 -90.0
             } else {
                 0.0
             };
+            let mut effective_angle = raw_angle;
+            while effective_angle <= -180.0 {
+                effective_angle += 360.0;
+            }
+            while effective_angle > 180.0 {
+                effective_angle -= 360.0;
+            }
 
             if effective_angle.abs() > 4.0 {
                 let true_w = block.oriented_width_pt.unwrap_or(if block.is_vertical {
@@ -1941,7 +1957,7 @@ impl RegionLayoutSolver {
                     .map(|p| p.clamp(7.5, 34.0))
                     .unwrap_or_else(|| font_size.min((true_h * 0.72).max(7.5)));
                 let text_em = Self::estimated_em_length(&block.translation).max(1.0);
-                let is_vert = effective_angle.abs() >= 75.0;
+                let is_vert = effective_angle.abs() >= 75.0 && effective_angle.abs() <= 105.0;
 
                 let run_len = if is_vert {
                     let max_run = true_w.max(canvas_size.height - 6.0);
@@ -1964,10 +1980,10 @@ impl RegionLayoutSolver {
                     cross_len,
                 );
                 let erase = Rect::new(
-                    orig.mid_x() - (true_w + 2.0) / 2.0,
-                    orig.mid_y() - (true_h + 1.5) / 2.0,
-                    true_w + 2.0,
-                    true_h + 1.5,
+                    orig.mid_x() - (true_w + 3.0) / 2.0,
+                    orig.mid_y() - (true_h + 2.5) / 2.0,
+                    true_w + 3.0,
+                    true_h + 2.5,
                 );
                 working.push(MutableSolve {
                     block: block.clone(),

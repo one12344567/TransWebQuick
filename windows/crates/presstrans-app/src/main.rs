@@ -9,7 +9,7 @@ use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use presstrans_core::{
     CapturedContext, ContextBuilder, GlyphHighlight, HighlightGeometry, LookupEngine, LookupUpdate,
@@ -23,7 +23,7 @@ use presstrans_platform::{
     Credentials, ServiceProvider, TrayIcon, TrayMenuItem, UiaCaptureService, CMD_HIDE_TRAY,
     CMD_LOOKUP_SELECTION, CMD_MANUAL_LOOKUP, CMD_PREVIEW_POPUP, CMD_QUIT, CMD_REGION_DEMO,
     CMD_REGION_TRANSLATE, CMD_SETTINGS, HOTKEY_POINTER, HOTKEY_REGION, HOTKEY_SELECTION,
-    WM_APP_DISMISS_POPUP, WM_APP_TRAY, WM_APP_TRIGGER_LOOKUP,
+    TRAY_BALLOON_CLICK, WM_APP_DISMISS_POPUP, WM_APP_TRAY, WM_APP_TRIGGER_LOOKUP,
 };
 use presstrans_render::{
     D2DResources, LookupAction, LookupAppearanceConfig, LookupPanelWindow, RegionOverlayAction,
@@ -39,10 +39,10 @@ use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, GetWindowLongPtrW,
-    PostMessageW, PostQuitMessage, RegisterClassExW, SetWindowLongPtrW, TranslateMessage,
-    GWLP_USERDATA, HWND_MESSAGE, MSG, WM_APP, WM_DESTROY, WM_HOTKEY, WM_LBUTTONUP, WM_RBUTTONUP,
-    WNDCLASSEXW,
+    CreateWindowExW, DefWindowProcW, DispatchMessageW, FindWindowExW, GetMessageW,
+    GetWindowLongPtrW, PostMessageW, PostQuitMessage, RegisterClassExW, SetWindowLongPtrW,
+    TranslateMessage, GWLP_USERDATA, HWND_MESSAGE, MSG, WM_APP, WM_DESTROY, WM_HOTKEY,
+    WM_LBUTTONUP, WM_RBUTTONUP, WNDCLASSEXW,
 };
 
 use localization::{resolve_locale, tr, UiLocale};
@@ -50,6 +50,7 @@ use region::{PostRegionEvent, RegionCoordinator, RegionEvent, RegionRunCtx};
 use translator::translate_lookup;
 
 const WM_APP_DISPATCH: u32 = WM_APP + 30;
+const WM_APP_SHOW_SETTINGS: u32 = WM_APP + 31;
 
 enum UiEvent {
     LookupUpdate {
@@ -68,6 +69,10 @@ enum UiEvent {
     RegionAction(RegionOverlayAction),
     Region(RegionEvent),
     SettingsCmd(SettingsCommand),
+    ConnectionTestResult {
+        ok: bool,
+        message: String,
+    },
     RunCaptureTest,
 }
 
@@ -90,6 +95,9 @@ struct AppCoordinator {
     tray: TrayIcon,
     prefs: AppPreferences,
     capture_status: String,
+    is_first_run: bool,
+    pending_open_manual: bool,
+    pending_initial_tab: Option<String>,
     dictionary: Option<Arc<OfflineDictionary>>,
     ledger: Option<Arc<UsageLedger>>,
 
@@ -132,12 +140,23 @@ impl AppCoordinator {
         }
     }
 
+    fn tray_status_label(&self) -> String {
+        if self.online_available() {
+            format!("PressTrans · 在线已就绪 ({})", self.prefs.provider.display_name())
+        } else if self.prefs.online_enabled {
+            "PressTrans · 未配置 API（点击打开设置）".to_string()
+        } else {
+            "PressTrans · 离线词典模式".to_string()
+        }
+    }
+
     fn sync_tray_tooltip(&self) {
-        self.tray.update_tooltip("PressTrans");
+        self.tray.update_tooltip(&self.tray_status_label());
     }
 
     fn show_tray_menu(&mut self) {
         let lang = &self.prefs.interface_language;
+        let header = self.tray_status_label();
         let items = [
             TrayMenuItem {
                 id: CMD_REGION_TRANSLATE,
@@ -189,7 +208,7 @@ impl AppCoordinator {
             },
         ];
 
-        if let Some(cmd) = self.tray.show_menu("PressTrans", &items) {
+        if let Some(cmd) = self.tray.show_menu(&header, &items) {
             self.handle_menu_command(cmd);
         }
     }
@@ -220,7 +239,11 @@ impl AppCoordinator {
         start_dismissal_hooks(self.coord_hwnd, self.region.overlay.hwnd());
     }
 
-    fn settings_snapshot(&self, open_manual: bool) -> SettingsSnapshot {
+    fn settings_snapshot(
+        &self,
+        open_manual: bool,
+        initial_tab: Option<&str>,
+    ) -> SettingsSnapshot {
         let effective_locale = match resolve_locale(&self.prefs.interface_language) {
             UiLocale::En => "en",
             UiLocale::ZhHant => "zh-Hant",
@@ -235,12 +258,16 @@ impl AppCoordinator {
             configured,
             effective_locale,
             open_manual,
+            initial_tab: initial_tab.map(str::to_string),
+            is_first_run: self.is_first_run,
             capture_status: self.capture_status.clone(),
         }
     }
 
-    fn open_settings(&self, open_manual: bool) {
-        let snap = self.settings_snapshot(open_manual);
+    fn open_settings(&mut self, open_manual: bool, initial_tab: Option<&str>) {
+        self.pending_open_manual = open_manual;
+        self.pending_initial_tab = initial_tab.map(str::to_string);
+        let snap = self.settings_snapshot(open_manual, initial_tab);
         let _ = self.settings.open(&snap);
     }
 
@@ -258,8 +285,15 @@ impl AppCoordinator {
             CMD_QUIT => unsafe {
                 PostQuitMessage(0);
             },
-            CMD_MANUAL_LOOKUP => self.open_settings(true),
-            CMD_SETTINGS => self.open_settings(false),
+            CMD_MANUAL_LOOKUP => self.open_settings(true, None),
+            CMD_SETTINGS => {
+                let tab = if self.online_available() {
+                    None
+                } else {
+                    Some("service")
+                };
+                self.open_settings(false, tab);
+            }
             _ => {}
         }
     }
@@ -292,7 +326,7 @@ impl AppCoordinator {
         let cursor = cursor_position();
         let mon = monitor_for_point(cursor);
         let anchor = Rect::new(mon.work_area.mid_x() - 60.0, mon.work_area.mid_y() - 12.0, 120.0, 24.0);
-        self.panel.show(Some(anchor), mon.work_area, cursor);
+        self.panel.show(Some(anchor), mon.work_area, cursor, mon.scale);
         self.last_shown_at = Some(Instant::now());
         start_dismissal_hooks(self.coord_hwnd, self.panel.hwnd());
     }
@@ -450,7 +484,8 @@ impl AppCoordinator {
             m.message = message.to_string();
             m.online_available = self.online_available();
         });
-        self.panel.show(anchor, work_area, cursor);
+        let scale = monitor_for_point(cursor).scale;
+        self.panel.show(anchor, work_area, cursor, scale);
         self.last_shown_at = Some(Instant::now());
         start_dismissal_hooks(self.coord_hwnd, self.panel.hwnd());
     }
@@ -489,7 +524,7 @@ impl AppCoordinator {
             self.highlight
                 .show(&self.d2d, &highlight_rects, scale, precise_mask.as_ref());
         }
-        self.panel.show(anchor, work_area, cursor);
+        self.panel.show(anchor, work_area, cursor, scale);
         self.last_shown_at = Some(Instant::now());
         start_dismissal_hooks(self.coord_hwnd, self.panel.hwnd());
 
@@ -637,12 +672,22 @@ impl AppCoordinator {
                     }
                     if let Some(u) = usage.usage {
                         changed = true;
-                        self.panel.model_mut(|m| {
-                            m.usage_summary = Some(format!(
+                        let summary = match u.cached {
+                            Some(c) if c > 0 => format!(
+                                "输入 {}（缓存 {}） · 输出 {} · 共 {} tokens",
+                                u.input, c, u.output, u.total
+                            ),
+                            _ => format!(
                                 "输入 {} · 输出 {} · 共 {} tokens",
                                 u.input, u.output, u.total
-                            ));
+                            ),
+                        };
+                        self.panel.model_mut(|m| {
+                            m.usage_summary = Some(summary);
                         });
+                    }
+                    if self.settings.is_open() {
+                        self.push_usage_page(0);
                     }
                 }
                 UiEvent::ErrorNote { session_id, note } => {
@@ -676,22 +721,63 @@ impl AppCoordinator {
                     }
                 }
                 UiEvent::RegionAction(action) => {
-                    let post = self.region_poster();
-                    let handle = self.runtime.handle().clone();
-                    self.region.handle_action(
-                        action,
-                        &self.prefs,
-                        &handle,
-                        self.dictionary.clone(),
-                        self.ledger.clone(),
-                        post,
-                    );
+                    match action {
+                        presstrans_render::RegionOverlayAction::ToggleInteractionMode => {
+                            self.prefs.region_interaction_mode =
+                                match self.prefs.region_interaction_mode {
+                                    presstrans_platform::RegionInteractionMode::ClickCopy => {
+                                        presstrans_platform::RegionInteractionMode::SelectText
+                                    }
+                                    presstrans_platform::RegionInteractionMode::SelectText => {
+                                        presstrans_platform::RegionInteractionMode::ClickCopy
+                                    }
+                                };
+                            let _ = self.prefs.save();
+                            let mode = self.prefs.region_interaction_mode;
+                            self.region
+                                .overlay
+                                .update_state(|st| st.interaction_mode = mode);
+                            if self.settings.is_open() {
+                                self.settings
+                                    .push_state(&self.settings_snapshot(false, None));
+                            }
+                        }
+                        presstrans_render::RegionOverlayAction::Reselect => {
+                            self.start_region_selection();
+                        }
+                        presstrans_render::RegionOverlayAction::OpenSettings => {
+                            self.dismiss(true);
+                            self.open_settings(false, Some("service"));
+                        }
+                        other => {
+                            let post = self.region_poster();
+                            let handle = self.runtime.handle().clone();
+                            self.region.handle_action(
+                                other,
+                                &self.prefs,
+                                &handle,
+                                self.dictionary.clone(),
+                                self.ledger.clone(),
+                                post,
+                            );
+                        }
+                    }
                 }
                 UiEvent::Region(region_ev) => {
+                    let should_refresh_usage = matches!(
+                        region_ev,
+                        RegionEvent::Finish { .. } | RegionEvent::ApplyReadyDoc { .. }
+                    );
                     self.region.apply_event(region_ev);
+                    if should_refresh_usage && self.settings.is_open() {
+                        self.push_usage_page(0);
+                    }
                 }
                 UiEvent::SettingsCmd(cmd) => {
                     self.handle_settings_command(cmd);
+                }
+                UiEvent::ConnectionTestResult { ok, message } => {
+                    self.settings.push_connection_test(ok, &message);
                 }
                 UiEvent::RunCaptureTest => {
                     self.run_capture_test_now();
@@ -704,15 +790,41 @@ impl AppCoordinator {
         }
     }
 
+    fn sync_region_overlay_prefs(&self) {
+        if self.region.overlay.is_visible() {
+            let mode = self.prefs.region_interaction_mode;
+            let online = self.online_available();
+            let style = self.prefs.popup_style;
+            let font = self.prefs.popup_font;
+            let ink = self.prefs.popup_ink;
+            let en = resolve_locale(&self.prefs.interface_language) == UiLocale::En;
+            self.region.overlay.update_state(|st| {
+                st.interaction_mode = mode;
+                st.online_configured = online;
+                st.popup_style = style;
+                st.popup_font = font;
+                st.popup_ink = ink;
+                st.english_ui = en;
+            });
+        }
+    }
+
     fn handle_settings_command(&mut self, cmd: SettingsCommand) {
         match cmd {
-            SettingsCommand::UpdatePrefs { mut prefs } => {
-                prefs.popup_font_size = prefs.popup_font_size.clamp(16.0, 24.0);
-                prefs.popup_opacity = prefs.popup_opacity.clamp(0.80, 1.0);
-                let tray_changed = prefs.tray_icon_visible != self.prefs.tray_icon_visible;
-                let trigger_changed = prefs.trigger_mode != self.prefs.trigger_mode;
-                self.prefs = prefs;
+            SettingsCommand::Ready => {
+                let open_manual = std::mem::take(&mut self.pending_open_manual);
+                let init_tab = self.pending_initial_tab.take();
+                let snap = self.settings_snapshot(open_manual, init_tab.as_deref());
+                self.settings.push_state(&snap);
+            }
+            SettingsCommand::UpdatePrefs { patch } => {
+                let prev_tray = self.prefs.tray_icon_visible;
+                let prev_trigger = self.prefs.trigger_mode;
+                patch.apply_to(&mut self.prefs);
+                let tray_changed = self.prefs.tray_icon_visible != prev_tray;
+                let trigger_changed = self.prefs.trigger_mode != prev_trigger;
                 let _ = self.prefs.save();
+                self.sync_region_overlay_prefs();
                 if tray_changed {
                     self.tray
                         .set_visible(self.prefs.tray_icon_visible, "PressTrans");
@@ -720,9 +832,10 @@ impl AppCoordinator {
                 if trigger_changed {
                     set_trigger_mode(self.coord_hwnd, self.prefs.trigger_mode);
                 }
+                self.sync_tray_tooltip();
                 self.panel.set_appearance(self.appearance_config());
                 if self.settings.is_open() {
-                    self.settings.push_state(&self.settings_snapshot(false));
+                    self.settings.push_state(&self.settings_snapshot(false, None));
                 }
             }
             SettingsCommand::SaveService {
@@ -739,16 +852,70 @@ impl AppCoordinator {
                     "Custom" => ServiceProvider::Custom,
                     _ => ServiceProvider::DeepSeek,
                 };
-                self.prefs.base_url = base_url;
-                self.prefs.model = model;
-                self.prefs.region_vision_model = region_vision_model;
+                self.prefs.base_url = base_url.trim().to_string();
+                self.prefs.model = model.trim().to_string();
+                self.prefs.region_vision_model = region_vision_model.trim().to_string();
+                let trimmed_key = api_key.trim();
+                if !trimmed_key.is_empty() {
+                    if let Err(err) = Credentials::save(trimmed_key, &self.prefs.base_url) {
+                        let msg = format!("保存密钥失败：{err}");
+                        self.settings.push_toast("err", &msg);
+                        return;
+                    }
+                }
+                let has_key = Credentials::load(&self.prefs.base_url)
+                    .map(|k| !k.trim().is_empty())
+                    .unwrap_or(false);
+                if has_key {
+                    self.prefs.online_enabled = true;
+                }
                 let _ = self.prefs.save();
-                if !api_key.trim().is_empty() {
-                    let _ = Credentials::save(api_key.trim(), &self.prefs.base_url);
-                }
+                self.sync_tray_tooltip();
+                self.sync_region_overlay_prefs();
                 if self.settings.is_open() {
-                    self.settings.push_state(&self.settings_snapshot(false));
+                    self.settings.push_state(&self.settings_snapshot(false, None));
+                    if has_key {
+                        self.settings.push_toast("ok", "在线服务配置已保存并启用");
+                    } else {
+                        self.settings.push_toast("warn", "服务地址已保存，请输入对应 API Key");
+                    }
                 }
+            }
+            SettingsCommand::TestConnection {
+                provider: _,
+                base_url,
+                model,
+                api_key,
+            } => {
+                let effective_key = if !api_key.trim().is_empty() {
+                    api_key.trim().to_string()
+                } else {
+                    Credentials::load(base_url.trim()).unwrap_or_default()
+                };
+                let url = base_url.trim().to_string();
+                let mdl = model.trim().to_string();
+                let hwnd_raw = self.coord_hwnd.0 as isize;
+                let queue = Arc::clone(&self.events);
+                self.runtime.spawn(async move {
+                    let res = translator::test_connection(&url, &mdl, &effective_key).await;
+                    let (ok, message) = match res {
+                        Ok(ms) => (true, format!("连接成功（{ms} ms）· 模型 {mdl}")),
+                        Err(e) => (false, e),
+                    };
+                    Self::post_event(hwnd_raw, &queue, UiEvent::ConnectionTestResult { ok, message });
+                });
+            }
+            SettingsCommand::ClearApiKey => {
+                Credentials::clear();
+                self.sync_tray_tooltip();
+                self.sync_region_overlay_prefs();
+                if self.settings.is_open() {
+                    self.settings.push_state(&self.settings_snapshot(false, None));
+                    self.settings.push_toast("ok", "已清除本机 API 密钥");
+                }
+            }
+            SettingsCommand::StartRegionTranslate => {
+                self.start_region_selection();
             }
             SettingsCommand::ManualLookup { text } => {
                 if let Some(ctx) = ContextBuilder::make(&text, None, "PressTrans") {
@@ -766,16 +933,7 @@ impl AppCoordinator {
                 }
             }
             SettingsCommand::LoadUsage { offset } => {
-                let now_secs = SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .map(|d| d.as_secs_f64())
-                    .unwrap_or(0.0);
-                let day_start = now_secs - (now_secs % 86_400.0);
-                if let Some(ref db) = self.ledger {
-                    if let Ok(page) = db.page(offset, 50, day_start) {
-                        self.settings.push_usage(&UsagePagePayload::from(&page));
-                    }
-                }
+                self.push_usage_page(offset);
             }
             SettingsCommand::PreviewPopup => self.show_demo_popup(),
             SettingsCommand::RegionDemo => self.show_region_demo(),
@@ -788,6 +946,15 @@ impl AppCoordinator {
                     tokio::time::sleep(Duration::from_secs(5)).await;
                     Self::post_event(hwnd_raw, &queue, UiEvent::RunCaptureTest);
                 });
+            }
+        }
+    }
+
+    fn push_usage_page(&self, offset: usize) {
+        let day_start = presstrans_platform::local_day_start_unix_secs();
+        if let Some(ref db) = self.ledger {
+            if let Ok(page) = db.page(offset, 50, day_start) {
+                self.settings.push_usage(&UsagePagePayload::from(&page));
             }
         }
     }
@@ -932,11 +1099,20 @@ unsafe extern "system" fn coord_wnd_proc(
             }
             LRESULT(0)
         }
+        WM_APP_SHOW_SETTINGS => {
+            if let Ok(mut coord) = coord_ref.try_borrow_mut() {
+                let tab = if coord.online_available() {
+                    None
+                } else {
+                    Some("service")
+                };
+                coord.open_settings(false, tab);
+            }
+            LRESULT(0)
+        }
         WM_APP_TRIGGER_LOOKUP => {
-            let x = (lparam.0 as i32 & 0xFFFF) as i16 as f64;
-            let y = ((lparam.0 as i32 >> 16) & 0xFFFF) as i16 as f64;
-            let pt = if lparam.0 != 0 {
-                Point::new(x, y)
+            let pt = if wparam.0 != 0 || lparam.0 != 0 {
+                Point::new(wparam.0 as isize as i32 as f64, lparam.0 as i32 as f64)
             } else {
                 cursor_position()
             };
@@ -971,6 +1147,15 @@ unsafe extern "system" fn coord_wnd_proc(
                 if let Ok(mut coord) = coord_ref.try_borrow_mut() {
                     coord.show_tray_menu();
                 }
+            } else if mouse_msg == TRAY_BALLOON_CLICK {
+                if let Ok(mut coord) = coord_ref.try_borrow_mut() {
+                    let tab = if coord.online_available() {
+                        None
+                    } else {
+                        Some("service")
+                    };
+                    coord.open_settings(false, tab);
+                }
             }
             LRESULT(0)
         }
@@ -993,8 +1178,23 @@ fn main() {
 
     let _mutex = unsafe { CreateMutexW(None, false, w!("Local\\PressTransWindowsSingleInstance")) };
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+        unsafe {
+            if let Ok(existing) =
+                FindWindowExW(HWND_MESSAGE, None, w!("PressTransCoordinator"), None)
+            {
+                if !existing.0.is_null() {
+                    let _ = PostMessageW(existing, WM_APP_SHOW_SETTINGS, WPARAM(0), LPARAM(0));
+                }
+            }
+        }
         return;
     }
+
+    let _ = std::thread::Builder::new()
+        .name("ocr-warmup".to_string())
+        .spawn(|| {
+            let _ = presstrans_platform::warmup_ocr_engine();
+        });
 
     let d2d = Rc::new(D2DResources::new().expect("initialize Direct2D/DirectWrite"));
     let panel = LookupPanelWindow::new(Rc::clone(&d2d)).expect("create lookup panel");
@@ -1030,7 +1230,9 @@ fn main() {
         .expect("create coordinator window")
     };
 
+    let is_first_run = !AppPreferences::default_path().exists();
     let prefs = AppPreferences::load();
+    presstrans_platform::repair_app_data_permissions();
     let dictionary = find_dictionary_path().and_then(|p| OfflineDictionary::open(p).ok().map(Arc::new));
     let ledger = UsageLedger::open(AppPreferences::app_data_dir().join("usage.sqlite"))
         .ok()
@@ -1059,6 +1261,9 @@ fn main() {
         tray,
         prefs,
         capture_status: String::new(),
+        is_first_run,
+        pending_open_manual: false,
+        pending_initial_tab: None,
         dictionary,
         ledger,
         session_id: 0,
@@ -1095,12 +1300,35 @@ fn main() {
     }
 
     let args: Vec<String> = std::env::args().collect();
+    let is_silent = args.iter().any(|a| a == "--silent");
     if args.iter().any(|a| a == "--region-demo") {
         coord.borrow_mut().show_region_demo();
     } else if args.iter().any(|a| a == "--demo") {
         coord.borrow_mut().show_demo_popup();
     } else if args.iter().any(|a| a == "--settings") {
-        coord.borrow().open_settings(false);
+        coord.borrow_mut().open_settings(false, None);
+    } else if !is_silent {
+        let mut c = coord.borrow_mut();
+        let needs_api = c.is_first_run || (c.prefs.online_enabled && !c.online_available());
+        let lang = c.prefs.interface_language.clone();
+        if needs_api {
+            c.open_settings(false, Some("service"));
+            c.tray.show_balloon(
+                tr("欢迎使用 PressTrans", &lang),
+                tr(
+                    "请在设置中配置 API Key 以开启高质量在线翻译（框选快捷键 Ctrl+Shift+S）",
+                    &lang,
+                ),
+            );
+        } else {
+            c.tray.show_balloon(
+                tr("PressTrans 已在后台就绪", &lang),
+                tr(
+                    "Ctrl+Shift+S 框选翻译 · Alt+Shift+T 划词查词 · 点击此通知或托盘图标打开设置",
+                    &lang,
+                ),
+            );
+        }
     }
 
     unsafe {

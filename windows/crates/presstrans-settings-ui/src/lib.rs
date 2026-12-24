@@ -5,7 +5,7 @@ use std::num::NonZeroIsize;
 use std::rc::Rc;
 
 use presstrans_core::{Rect, UsagePage};
-use presstrans_platform::{cursor_position, monitor_for_point, AppPreferences};
+use presstrans_platform::{cursor_position, monitor_for_point, AppPreferences, PrefsPatch};
 use raw_window_handle::{
     DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, RawDisplayHandle,
     RawWindowHandle, Win32WindowHandle, WindowHandle, WindowsDisplayHandle,
@@ -17,9 +17,9 @@ use windows::Win32::Graphics::Gdi::{GetSysColorBrush, COLOR_WINDOW};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GetClientRect, GetWindowLongPtrW,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GetClientRect, GetWindowLongPtrW, IsIconic,
     RegisterClassExW, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, ShowWindow,
-    CS_HREDRAW, CS_VREDRAW, GWLP_USERDATA, MINMAXINFO, SWP_NOACTIVATE, SWP_NOZORDER,
+    CS_HREDRAW, CS_VREDRAW, GWLP_USERDATA, MINMAXINFO, SWP_NOACTIVATE, SWP_NOZORDER, SW_RESTORE,
     SW_SHOWNORMAL, WM_CLOSE, WM_DESTROY, WM_DPICHANGED, WM_GETMINMAXINFO, WM_SIZE, WNDCLASSEXW,
     WS_CLIPCHILDREN, WS_OVERLAPPEDWINDOW,
 };
@@ -64,6 +64,8 @@ pub struct SettingsSnapshot {
     pub configured: bool,
     pub effective_locale: String,
     pub open_manual: bool,
+    pub initial_tab: Option<String>,
+    pub is_first_run: bool,
     pub capture_status: String,
 }
 
@@ -131,8 +133,9 @@ impl From<&UsagePage> for UsagePagePayload {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum SettingsCommand {
+    Ready,
     UpdatePrefs {
-        prefs: AppPreferences,
+        patch: PrefsPatch,
     },
     SaveService {
         provider: String,
@@ -141,6 +144,14 @@ pub enum SettingsCommand {
         region_vision_model: String,
         api_key: String,
     },
+    TestConnection {
+        provider: String,
+        base_url: String,
+        model: String,
+        api_key: String,
+    },
+    ClearApiKey,
+    StartRegionTranslate,
     ManualLookup {
         text: String,
     },
@@ -210,7 +221,12 @@ impl SettingsWindow {
     pub fn open(&self, snapshot: &SettingsSnapshot) -> Result<(), String> {
         if let Some(hwnd) = self.inner.borrow().hwnd {
             unsafe {
-                let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
+                let cmd = if IsIconic(hwnd).as_bool() {
+                    SW_RESTORE
+                } else {
+                    SW_SHOWNORMAL
+                };
+                let _ = ShowWindow(hwnd, cmd);
                 let _ = SetForegroundWindow(hwnd);
             }
             self.push_state(snapshot);
@@ -330,6 +346,22 @@ impl SettingsWindow {
         }
     }
 
+    pub fn push_connection_test(&self, ok: bool, message: &str) {
+        let payload = serde_json::json!({ "ok": ok, "message": message });
+        let st = self.inner.borrow();
+        if let Some(ref wv) = st.webview {
+            let _ = wv.evaluate_script(&format!("window.__PT_TEST_RESULT__({payload});"));
+        }
+    }
+
+    pub fn push_toast(&self, kind: &str, message: &str) {
+        let payload = serde_json::json!({ "kind": kind, "message": message });
+        let st = self.inner.borrow();
+        if let Some(ref wv) = st.webview {
+            let _ = wv.evaluate_script(&format!("window.__PT_TOAST__({payload});"));
+        }
+    }
+
     pub fn close(&self) {
         let hwnd = self.inner.borrow().hwnd;
         if let Some(h) = hwnd {
@@ -410,7 +442,28 @@ mod tests {
     #[test]
     fn settings_ui_html_and_ipc_command_parsing() {
         assert!(HTML_CONTENT.contains("__PT_APPLY_STATE__"));
+        assert!(HTML_CONTENT.contains("__PT_TEST_RESULT__"));
+        assert!(HTML_CONTENT.contains("__PT_TOAST__"));
+        assert!(HTML_CONTENT.contains("test_connection"));
         assert!(HTML_CONTENT.contains("manual_lookup"));
+
+        let ready_cmd: SettingsCommand = serde_json::from_str(r#"{"type":"ready"}"#).unwrap();
+        assert!(matches!(ready_cmd, SettingsCommand::Ready));
+
+        let patch_cmd: SettingsCommand = serde_json::from_str(
+            r#"{"type":"update_prefs","patch":{"region_interaction_mode":"select_text"}}"#,
+        )
+        .unwrap();
+        match patch_cmd {
+            SettingsCommand::UpdatePrefs { patch } => {
+                assert_eq!(
+                    patch.region_interaction_mode,
+                    Some(presstrans_platform::RegionInteractionMode::SelectText)
+                );
+                assert!(patch.online_enabled.is_none());
+            }
+            _ => panic!("unexpected variant"),
+        }
 
         let parsed: SettingsCommand =
             serde_json::from_str(r#"{"type":"manual_lookup","text":"serendipity"}"#).unwrap();
@@ -424,6 +477,16 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(save_cmd, SettingsCommand::SaveService { .. }));
+
+        let test_cmd: SettingsCommand = serde_json::from_str(
+            r#"{"type":"test_connection","provider":"DeepSeek","base_url":"https://api.deepseek.com","model":"deepseek-flash","api_key":""}"#,
+        )
+        .unwrap();
+        assert!(matches!(test_cmd, SettingsCommand::TestConnection { .. }));
+
+        let clear_cmd: SettingsCommand =
+            serde_json::from_str(r#"{"type":"clear_api_key"}"#).unwrap();
+        assert!(matches!(clear_cmd, SettingsCommand::ClearApiKey));
     }
 
     #[test]

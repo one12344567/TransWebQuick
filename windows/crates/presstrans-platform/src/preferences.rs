@@ -66,6 +66,14 @@ pub enum RegionTranslationRoute {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
+pub enum RegionInteractionMode {
+    #[default]
+    ClickCopy,
+    SelectText,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
 pub enum TriggerMode {
     #[default]
     MiddleClick,
@@ -129,6 +137,7 @@ pub struct AppPreferences {
     pub base_url: String,
     pub model: String,
     pub region_route: RegionTranslationRoute,
+    pub region_interaction_mode: RegionInteractionMode,
     pub region_vision_fallback: bool,
     pub region_vision_model: String,
 
@@ -148,7 +157,7 @@ impl Default for AppPreferences {
             trigger_mode: TriggerMode::MiddleClick,
             screen_ocr_fallback: false,
             precise_highlight_enabled: true,
-            online_enabled: false,
+            online_enabled: true,
             target_language: "Chinese (Simplified)".to_string(),
             explanation_language: "Chinese (Simplified)".to_string(),
             same_language_translate: false,
@@ -157,6 +166,7 @@ impl Default for AppPreferences {
             base_url: ServiceProvider::DeepSeek.base_url().to_string(),
             model: ServiceProvider::DeepSeek.default_model().to_string(),
             region_route: RegionTranslationRoute::OcrText,
+            region_interaction_mode: RegionInteractionMode::ClickCopy,
             region_vision_fallback: true,
             region_vision_model: String::new(),
             settings_style: SettingsStyle::Glass,
@@ -236,5 +246,113 @@ impl AppPreferences {
     pub fn supports_offline(&self) -> bool {
         self.target_language == "Chinese (Simplified)"
             && self.explanation_language == "Chinese (Simplified)"
+    }
+}
+
+/// Partial preference update sent from the Settings UI so toggling one option never overwrites
+/// unrelated fields (such as `online_enabled`, `provider`, `base_url`, or `model`).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct PrefsPatch {
+    pub interface_language: Option<String>,
+    pub tray_icon_visible: Option<bool>,
+    pub trigger_mode: Option<TriggerMode>,
+    pub screen_ocr_fallback: Option<bool>,
+    pub precise_highlight_enabled: Option<bool>,
+
+    pub online_enabled: Option<bool>,
+    pub target_language: Option<String>,
+    pub explanation_language: Option<String>,
+    pub same_language_translate: Option<bool>,
+    pub alternate_language: Option<String>,
+
+    pub provider: Option<ServiceProvider>,
+    pub base_url: Option<String>,
+    pub model: Option<String>,
+    pub region_route: Option<RegionTranslationRoute>,
+    pub region_interaction_mode: Option<RegionInteractionMode>,
+    pub region_vision_fallback: Option<bool>,
+    pub region_vision_model: Option<String>,
+
+    pub settings_style: Option<SettingsStyle>,
+    pub popup_style: Option<PopupStyle>,
+    pub popup_font: Option<PopupFont>,
+    pub popup_font_size: Option<f64>,
+    pub popup_ink: Option<PopupInk>,
+    pub popup_opacity: Option<f64>,
+}
+
+impl PrefsPatch {
+    pub fn apply_to(&self, prefs: &mut AppPreferences) {
+        if let Some(ref v) = self.interface_language {
+            prefs.interface_language = v.clone();
+        }
+        if let Some(v) = self.tray_icon_visible {
+            prefs.tray_icon_visible = v;
+        }
+        if let Some(v) = self.trigger_mode {
+            prefs.trigger_mode = v;
+        }
+        if let Some(v) = self.screen_ocr_fallback {
+            prefs.screen_ocr_fallback = v;
+        }
+        if let Some(v) = self.precise_highlight_enabled {
+            prefs.precise_highlight_enabled = v;
+        }
+        if let Some(v) = self.online_enabled {
+            prefs.online_enabled = v;
+        }
+        if let Some(ref v) = self.target_language {
+            prefs.target_language = v.clone();
+        }
+        if let Some(ref v) = self.explanation_language {
+            prefs.explanation_language = v.clone();
+        }
+        if let Some(v) = self.same_language_translate {
+            prefs.same_language_translate = v;
+        }
+        if let Some(ref v) = self.alternate_language {
+            prefs.alternate_language = v.clone();
+        }
+        if let Some(v) = self.provider {
+            prefs.provider = v;
+        }
+        if let Some(ref v) = self.base_url {
+            prefs.base_url = v.clone();
+        }
+        if let Some(ref v) = self.model {
+            prefs.model = v.clone();
+        }
+        if let Some(v) = self.region_route {
+            prefs.region_route = v;
+        }
+        if let Some(v) = self.region_interaction_mode {
+            prefs.region_interaction_mode = v;
+        }
+        if let Some(v) = self.region_vision_fallback {
+            prefs.region_vision_fallback = v;
+        }
+        if let Some(ref v) = self.region_vision_model {
+            prefs.region_vision_model = v.clone();
+        }
+        if let Some(v) = self.settings_style {
+            prefs.settings_style = v;
+        }
+        if let Some(v) = self.popup_style {
+            prefs.popup_style = v;
+        }
+        if let Some(v) = self.popup_font {
+            prefs.popup_font = v;
+        }
+        if let Some(v) = self.popup_font_size {
+            prefs.popup_font_size = v;
+        }
+        if let Some(v) = self.popup_ink {
+            prefs.popup_ink = v;
+        }
+        if let Some(v) = self.popup_opacity {
+            prefs.popup_opacity = v;
+        }
+        prefs.popup_font_size = prefs.popup_font_size.clamp(16.0, 24.0);
+        prefs.popup_opacity = prefs.popup_opacity.clamp(0.80, 1.0);
     }
 }

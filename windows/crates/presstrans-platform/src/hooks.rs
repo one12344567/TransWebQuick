@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicIsize, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU8, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -26,6 +26,11 @@ static TRIGGER_MOUSE_HOOK: AtomicIsize = AtomicIsize::new(0);
 static DISMISS_MOUSE_HOOK: AtomicIsize = AtomicIsize::new(0);
 static DISMISS_KEY_HOOK: AtomicIsize = AtomicIsize::new(0);
 static DISMISS_FOCUS_HOOK: AtomicIsize = AtomicIsize::new(0);
+static DISMISSAL_PAUSED: AtomicBool = AtomicBool::new(false);
+
+pub fn set_dismissal_paused(paused: bool) {
+    DISMISSAL_PAUSED.store(paused, Ordering::SeqCst);
+}
 
 static GESTURE: Mutex<Option<GestureTracker>> = Mutex::new(None);
 
@@ -222,7 +227,7 @@ unsafe extern "system" fn trigger_mouse_proc(code: i32, wparam: WPARAM, lparam: 
 }
 
 unsafe extern "system" fn dismiss_mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    if code >= 0 {
+    if code >= 0 && !DISMISSAL_PAUSED.load(Ordering::Relaxed) {
         let msg = wparam.0 as u32;
         if matches!(msg, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MOUSEWHEEL) {
             let info = &*(lparam.0 as *const MSLLHOOKSTRUCT);
@@ -271,6 +276,9 @@ unsafe extern "system" fn dismiss_focus_proc(
     _thread: u32,
     _time: u32,
 ) {
+    if DISMISSAL_PAUSED.load(Ordering::Relaxed) {
+        return;
+    }
     let popup = HWND(POPUP_HWND.load(Ordering::Relaxed) as *mut core::ffi::c_void);
     let target = HWND(TARGET_HWND.load(Ordering::Relaxed) as *mut core::ffi::c_void);
     if !popup.0.is_null() && !target.0.is_null() && hwnd != popup && hwnd != target {

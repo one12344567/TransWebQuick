@@ -7,92 +7,150 @@
 <style>
 :root {
   --bg: #f5f5f7;
-  --surface: rgba(255,255,255,0.82);
-  --sidebar: rgba(242,242,247,0.88);
+  --surface: rgba(255,255,255,0.88);
+  --sidebar: rgba(242,242,247,0.92);
   --border: rgba(0,0,0,0.08);
   --fg: #18181b;
   --muted: #6b7280;
   --subtle: #9ca3af;
   --accent: #2563eb;
-  --accent-soft: rgba(37,99,235,0.12);
+  --accent-soft: rgba(37,99,235,0.11);
+  --accent-hover: #1d4ed8;
   --input-bg: #ffffff;
-  --demo-bg: rgba(0,0,0,0.025);
-  --divider: rgba(0,0,0,0.08);
+  --demo-bg: rgba(0,0,0,0.028);
+  --divider: rgba(0,0,0,0.07);
+  --ok-bg: rgba(22,163,74,0.12);
+  --ok-fg: #15803d;
+  --warn-bg: rgba(217,119,6,0.12);
+  --warn-fg: #b45309;
+  --err-bg: rgba(220,38,38,0.12);
+  --err-fg: #b91c1c;
+  --off-bg: rgba(107,114,128,0.14);
+  --off-fg: #52525b;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #18181b;
-    --surface: rgba(39,39,42,0.85);
-    --sidebar: rgba(28,28,32,0.92);
+    --surface: rgba(39,39,42,0.88);
+    --sidebar: rgba(28,28,32,0.94);
     --border: rgba(255,255,255,0.10);
     --fg: #f4f4f5;
     --muted: #a1a1aa;
     --subtle: #71717a;
     --accent: #3b82f6;
     --accent-soft: rgba(59,130,246,0.18);
+    --accent-hover: #60a5fa;
     --input-bg: #27272a;
-    --demo-bg: rgba(255,255,255,0.035);
+    --demo-bg: rgba(255,255,255,0.04);
     --divider: rgba(255,255,255,0.08);
+    --ok-bg: rgba(34,197,94,0.18);
+    --ok-fg: #4ade80;
+    --warn-bg: rgba(245,158,11,0.18);
+    --warn-fg: #fbbf24;
+    --err-bg: rgba(239,68,68,0.18);
+    --err-fg: #f87171;
+    --off-bg: rgba(161,161,170,0.18);
+    --off-fg: #d4d4d8;
   }
 }
 * { box-sizing: border-box; font-family: "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif; }
 html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--fg); overflow: hidden; user-select: none; }
 .shell { display: flex; height: 100vh; width: 100vw; }
 .shell.paper { flex-direction: column; background: var(--input-bg); }
-.sidebar { width: 168px; flex-shrink: 0; background: var(--sidebar); border-right: 1px solid var(--border); padding: 20px 10px; display: flex; flex-direction: column; gap: 4px; }
+.sidebar { width: 176px; flex-shrink: 0; background: var(--sidebar); border-right: 1px solid var(--border); padding: 18px 10px; display: flex; flex-direction: column; gap: 4px; }
 .shell.paper .sidebar { display: none; }
-.nav-btn { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 12px; border-radius: 7px; border: 0; background: transparent; color: var(--fg); font-size: 13px; text-align: left; cursor: pointer; }
-.nav-btn:hover { background: rgba(128,128,128,0.08); }
-.nav-btn.active { background: rgba(128,128,128,0.13); font-weight: 600; }
+.brand { display: flex; align-items: center; gap: 9px; padding: 4px 10px 14px; font-weight: 700; font-size: 14px; letter-spacing: -0.01em; }
+.brand-dot { width: 22px; height: 22px; border-radius: 6px; background: var(--accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
+.nav-btn { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 9px 12px; border-radius: 8px; border: 0; background: transparent; color: var(--fg); font-size: 13px; text-align: left; cursor: pointer; transition: background 0.14s; }
+.nav-btn:hover { background: rgba(128,128,128,0.09); }
+.nav-btn.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.status-dot.ok { background: #16a34a; }
+.status-dot.warn { background: #d97706; }
+.status-dot.off { background: #9ca3af; }
+.sidebar-spacer { flex: 1; }
+.sidebar-foot { padding: 8px 10px 0; font-size: 11px; color: var(--muted); line-height: 1.4; }
 .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.topbar { padding: 20px 28px 14px; display: flex; align-items: center; gap: 22px; flex-shrink: 0; }
+.topbar { padding: 18px 28px 12px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-shrink: 0; }
 .shell.paper .topbar { border-bottom: 1px solid var(--divider); padding-bottom: 0; }
-.title { font-size: 22px; font-weight: 600; margin: 0; }
-.paper-tabs { display: none; gap: 22px; }
+.title { font-size: 21px; font-weight: 650; margin: 0; }
+.paper-tabs { display: none; gap: 20px; }
 .shell.paper .title { display: none; }
 .shell.paper .paper-tabs { display: flex; }
-.paper-tab { border: 0; background: transparent; color: var(--muted); font-size: 14px; padding: 10px 0; cursor: pointer; border-bottom: 2px solid transparent; }
-.paper-tab.active { color: var(--fg); font-weight: 600; border-bottom-color: var(--fg); }
-.scroll { flex: 1; overflow-y: auto; padding: 8px 28px 28px; }
-.container { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 3px 16px; }
-.shell.paper .card { background: transparent; border: 0; padding: 0; }
-.row { display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 7px 0; gap: 16px; font-size: 13px; }
+.paper-tab { border: 0; background: transparent; color: var(--muted); font-size: 14px; padding: 10px 0; cursor: pointer; border-bottom: 2px solid transparent; display: inline-flex; align-items: center; gap: 6px; }
+.paper-tab.active { color: var(--fg); font-weight: 600; border-bottom-color: var(--accent); }
+.scroll { flex: 1; overflow-y: auto; padding: 8px 28px 34px; }
+.container { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.sec-title { font-size: 12px; font-weight: 600; color: var(--muted); margin: 4px 2px -8px; letter-spacing: 0.02em; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 4px 16px; }
+.shell.paper .card { background: transparent; border: 1px solid var(--divider); }
+.row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 8px 0; gap: 16px; font-size: 13px; }
 .row + .row { border-top: 1px solid var(--divider); }
-.ctrl { width: 208px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
+.row-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.row-sub { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+.ctrl { width: 224px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; }
 select, input[type=text], input[type=password] {
-  width: 100%; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--border);
-  background: var(--input-bg); color: var(--fg); font-size: 12.5px; outline: none;
+  width: 100%; padding: 6px 9px; border-radius: 7px; border: 1px solid var(--border);
+  background: var(--input-bg); color: var(--fg); font-size: 12.5px; outline: none; transition: border-color 0.14s, box-shadow 0.14s;
 }
-select:focus, input:focus, textarea:focus { border-color: var(--accent); }
+select:focus, input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .note { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 0; user-select: text; }
-.keycap { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); padding: 2px 7px; border-radius: 5px; border: 1px solid var(--border); background: var(--demo-bg); }
-button.btn { padding: 5px 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--input-bg); color: var(--fg); font-size: 12px; cursor: pointer; }
-button.btn:hover { filter: brightness(0.97); }
+.keycap { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: var(--fg); padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--demo-bg); white-space: nowrap; }
+button.btn { padding: 6px 13px; border-radius: 7px; border: 1px solid var(--border); background: var(--input-bg); color: var(--fg); font-size: 12.5px; font-weight: 500; cursor: pointer; transition: filter 0.12s, background 0.12s; white-space: nowrap; }
+button.btn:hover:not(:disabled) { filter: brightness(0.96); }
 button.btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+button.btn.primary:hover:not(:disabled) { background: var(--accent-hover); filter: none; }
+button.btn.danger { color: var(--err-fg); border-color: transparent; background: transparent; padding: 6px 8px; }
+button.btn.danger:hover:not(:disabled) { background: var(--err-bg); }
 button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
 button.link { border: 0; background: transparent; color: var(--accent); font-size: 12px; padding: 0; cursor: pointer; }
 button.link:hover { text-decoration: underline; }
-button.icon-btn { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 14px; padding: 2px 6px; border-radius: 5px; }
+button.icon-btn { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 14px; padding: 4px 7px; border-radius: 6px; }
 button.icon-btn:hover { background: var(--demo-bg); color: var(--fg); }
-.switch { position: relative; display: inline-block; width: 34px; height: 19px; flex-shrink: 0; }
+.badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.badge.ok { background: var(--ok-bg); color: var(--ok-fg); }
+.badge.warn { background: var(--warn-bg); color: var(--warn-fg); }
+.badge.err { background: var(--err-bg); color: var(--err-fg); }
+.badge.off { background: var(--off-bg); color: var(--off-fg); }
+.banner { background: linear-gradient(135deg, rgba(217,119,6,0.12), rgba(37,99,235,0.10)); border: 1px solid rgba(217,119,6,0.30); border-radius: 12px; padding: 14px 16px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.banner-title { font-size: 13.5px; font-weight: 650; margin: 0 0 3px; }
+.banner-body { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 0; }
+.banner-actions { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+.switch { position: relative; display: inline-block; width: 36px; height: 20px; flex-shrink: 0; }
 .switch input { opacity: 0; width: 0; height: 0; }
 .slider { position: absolute; inset: 0; background: rgba(128,128,128,0.35); border-radius: 999px; transition: 0.16s; cursor: pointer; }
-.slider:before { content: ""; position: absolute; height: 15px; width: 15px; left: 2px; bottom: 2px; background: #fff; border-radius: 50%; transition: 0.16s; }
+.slider:before { content: ""; position: absolute; height: 16px; width: 16px; left: 2px; bottom: 2px; background: #fff; border-radius: 50%; transition: 0.16s; }
 .switch input:checked + .slider { background: var(--accent); }
-.switch input:checked + .slider:before { transform: translateX(15px); }
+.switch input:checked + .slider:before { transform: translateX(16px); }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; padding: 6px 0 8px; }
+.seg-btn { border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; background: var(--input-bg); color: var(--fg); text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 3px; transition: border-color 0.14s, background 0.14s; }
+.seg-btn:hover { background: var(--demo-bg); }
+.seg-btn.active { border-color: var(--accent); background: var(--accent-soft); }
+.seg-title { font-size: 12.5px; font-weight: 650; }
+.seg-btn.active .seg-title { color: var(--accent); }
+.seg-desc { font-size: 11px; color: var(--muted); line-height: 1.35; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 10px 0 12px; }
+.form-row { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); }
+.form-row.full { grid-column: 1 / -1; }
+.input-group { display: flex; gap: 6px; align-items: center; }
+.form-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0 12px; border-top: 1px solid var(--divider); }
+.test-msg { font-size: 12px; line-height: 1.45; padding: 8px 10px; border-radius: 8px; margin: 0 0 10px; user-select: text; }
+.test-msg.ok { background: var(--ok-bg); color: var(--ok-fg); }
+.test-msg.err { background: var(--err-bg); color: var(--err-fg); }
+.test-msg.warn { background: var(--warn-bg); color: var(--warn-fg); }
+.quick-bar { display: flex; flex-wrap: wrap; gap: 8px; }
 details { font-size: 12px; color: var(--muted); }
 details summary { cursor: pointer; font-weight: 500; padding: 4px 0; }
 .demo-box { padding: 14px; border-radius: 10px; background: var(--demo-bg); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
-.demo-head { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
-.demo-stage { display: flex; align-items: center; gap: 16px; min-height: 66px; }
+.demo-head { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--muted); }
+.demo-stage { display: flex; align-items: center; gap: 16px; min-height: 64px; }
 .demo-sample, .demo-result { flex: 1; padding: 8px 10px; border-radius: 8px; font-size: 13px; transition: all 0.25s ease; }
 .demo-result.ready { background: var(--surface); border: 1px solid var(--border); }
 .hl-word { padding: 1px 4px; border-radius: 4px; transition: background 0.25s; }
 .hl-word.lit { background: rgba(250,204,21,0.38); }
 .preview-card { padding: 16px; border-radius: 14px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; transition: all 0.18s; }
-.metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-.metric-val { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.metric-val { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 4px; }
 .usage-item { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
 .usage-head { display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-size: 12px; }
 .usage-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; font-size: 11px; padding-top: 6px; border-top: 1px solid var(--divider); }
@@ -100,60 +158,41 @@ details summary { cursor: pointer; font-weight: 500; padding: 4px 0; }
 .modal-backdrop.open { display: flex; }
 .modal { width: 440px; max-width: calc(100vw - 32px); background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 20px 48px rgba(0,0,0,0.28); }
 .modal h3 { margin: 0; font-size: 18px; }
-.form-row { display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
 textarea { width: 100%; height: 136px; resize: vertical; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--input-bg); color: var(--fg); font-size: 14px; outline: none; }
-.links-row { display: flex; flex-wrap: wrap; gap: 18px; }
-.footer-row { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); }
+.footer-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 11.5px; color: var(--muted); }
+.toast { position: fixed; right: 20px; bottom: 18px; padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,0.18); opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity 0.18s, transform 0.18s; z-index: 200; }
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast.ok { background: #18181b; color: #f4f4f5; }
+.toast.err { background: #dc2626; color: #fff; }
+.toast.warn { background: #d97706; color: #fff; }
 </style>
 </head>
 <body>
 <div id="shell" class="shell">
   <aside class="sidebar">
-    <button class="nav-btn" data-tab="general" id="nav-general"></button>
-    <button class="nav-btn active" data-tab="translation" id="nav-translation"></button>
+    <div class="brand"><span class="brand-dot">T</span><span>PressTrans</span></div>
     <button class="nav-btn" data-tab="service" id="nav-service"></button>
+    <button class="nav-btn" data-tab="general" id="nav-general"></button>
+    <button class="nav-btn" data-tab="translation" id="nav-translation"></button>
     <button class="nav-btn" data-tab="appearance" id="nav-appearance"></button>
     <button class="nav-btn" data-tab="usage" id="nav-usage"></button>
+    <div class="sidebar-spacer"></div>
+    <div class="sidebar-foot" id="sidebar-foot"></div>
   </aside>
   <main class="main">
     <header class="topbar">
       <h1 id="page-title" class="title"></h1>
       <div class="paper-tabs">
-        <button class="paper-tab" data-tab="general" id="ptab-general"></button>
-        <button class="paper-tab active" data-tab="translation" id="ptab-translation"></button>
         <button class="paper-tab" data-tab="service" id="ptab-service"></button>
+        <button class="paper-tab" data-tab="general" id="ptab-general"></button>
+        <button class="paper-tab" data-tab="translation" id="ptab-translation"></button>
         <button class="paper-tab" data-tab="appearance" id="ptab-appearance"></button>
         <button class="paper-tab" data-tab="usage" id="ptab-usage"></button>
       </div>
+      <div id="top-badge"></div>
     </header>
-    <div class="scroll"><div id="content" class="container"></div></div>
+    <div class="scroll" id="scroll-pane"><div id="content" class="container"></div></div>
   </main>
-</div>
-
-<!-- Service Provider Modal -->
-<div id="modal-service" class="modal-backdrop">
-  <div class="modal">
-    <h3 id="ms-title"></h3>
-    <div class="form-row"><label id="ms-prov-lbl"></label>
-      <select id="ms-provider">
-        <option value="DeepSeek">DeepSeek</option>
-        <option value="OpenAI">OpenAI</option>
-        <option value="Alibaba Cloud">Alibaba Cloud</option>
-        <option value="Moonshot / Kimi">Moonshot / Kimi</option>
-        <option value="Custom">Custom</option>
-      </select>
-    </div>
-    <div class="form-row"><label>Base URL</label><input id="ms-url" type="text" /></div>
-    <div class="form-row"><label id="ms-model-lbl"></label><input id="ms-model" type="text" /></div>
-    <div class="form-row"><label id="ms-vmodel-lbl"></label><input id="ms-vmodel" type="text" /></div>
-    <div class="form-row"><label>API Key</label><input id="ms-key" type="password" /></div>
-    <p id="ms-note" class="note"></p>
-    <p id="ms-err" class="note" style="color:#ef4444;display:none;"></p>
-    <div style="display:flex;justify-content:flex-end;gap:10px;">
-      <button class="btn" id="ms-cancel"></button>
-      <button class="btn primary" id="ms-save"></button>
-    </div>
-  </div>
 </div>
 
 <!-- Manual Lookup Modal -->
@@ -195,6 +234,8 @@ textarea { width: 100%; height: 136px; resize: vertical; padding: 10px; border-r
   </div>
 </div>
 
+<div id="toast" class="toast ok"></div>
+
 <script>
 const LANG_OPTIONS = [
   ["Chinese (Simplified)", "简体中文", "Simplified Chinese"],
@@ -221,23 +262,38 @@ const PROVIDERS = {
 };
 
 let S = {
-  tab: "translation",
+  hydrated: false,
+  tab: "service",
+  is_first_run: false,
   prefs: {
     interface_language: "system", tray_icon_visible: true, trigger_mode: "middle_click",
-    screen_ocr_fallback: false, precise_highlight_enabled: true, online_enabled: false,
+    screen_ocr_fallback: false, precise_highlight_enabled: true, online_enabled: true,
     target_language: "Chinese (Simplified)", explanation_language: "Chinese (Simplified)",
     same_language_translate: false, alternate_language: "English",
     provider: "DeepSeek", base_url: "https://api.deepseek.com", model: "deepseek-flash",
-    region_route: "ocr_text", region_vision_fallback: true, region_vision_model: "",
+    region_route: "ocr_text", region_interaction_mode: "click_copy",
+    region_vision_fallback: true, region_vision_model: "",
     settings_style: "glass", popup_style: "glass", popup_font: "system",
     popup_font_size: 20, popup_ink: "automatic", popup_opacity: 0.92
   },
   configured: false,
   capture_status: "",
   effective_locale: "zh-Hans",
+  serviceDraft: {
+    provider: "DeepSeek",
+    base_url: "https://api.deepseek.com",
+    model: "deepseek-flash",
+    region_vision_model: "",
+    api_key: ""
+  },
+  serviceDirty: false,
+  showKey: false,
+  testing: false,
+  testResult: null,
   demo_kind: "online",
   demo_phase: 0,
   demo_timer: null,
+  toast_timer: null,
   usage: { records: [], count: 0, total: 0, today: 0, unknown: 0, bytes: 0 },
   usage_offset: 0,
   usage_expanded: null
@@ -249,21 +305,58 @@ function isEn() {
   return S.effective_locale === "en";
 }
 function L(zh, en) { return isEn() ? en : zh; }
+function esc(str) {
+  return String(str == null ? "" : str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
 function send(obj) {
   if (window.ipc && window.ipc.postMessage) {
     window.ipc.postMessage(JSON.stringify(obj));
   }
 }
-function savePrefs(patch) {
+function showToast(kind, message) {
+  const el = document.getElementById("toast");
+  if (!el) return;
+  el.textContent = message;
+  el.className = "toast show " + (kind || "ok");
+  clearTimeout(S.toast_timer);
+  S.toast_timer = setTimeout(() => { el.classList.remove("show"); }, 2400);
+}
+function savePrefs(patch, silent) {
   Object.assign(S.prefs, patch);
-  send({ type: "update_prefs", prefs: S.prefs });
+  send({ type: "update_prefs", patch });
+  if (!silent) showToast("ok", L("设置已保存", "Saved"));
   render();
+}
+function syncDraftFromPrefs() {
+  S.serviceDraft = {
+    provider: S.prefs.provider || "DeepSeek",
+    base_url: S.prefs.base_url || "",
+    model: S.prefs.model || "",
+    region_vision_model: S.prefs.region_vision_model || "",
+    api_key: ""
+  };
+  S.serviceDirty = false;
+}
+function switchTab(tab, focusKey) {
+  S.tab = tab;
+  render();
+  if (tab === "usage") loadUsage(S.usage_offset);
+  if (focusKey) {
+    setTimeout(() => {
+      const k = document.getElementById("svc-key");
+      if (k) { k.focus(); k.scrollIntoView({ behavior: "smooth", block: "center" }); }
+    }, 60);
+  }
 }
 function runDemo(kind) {
   S.demo_kind = kind;
   S.demo_phase = 0;
   clearTimeout(S.demo_timer);
-  render();
+  renderDemoOnly();
   S.demo_timer = setTimeout(() => {
     S.demo_phase = 1;
     renderDemoOnly();
@@ -281,9 +374,9 @@ function demoHTML(kind, enabled) {
   if (kind === "online") {
     sample = `<div>You made my</div><div style="font-size:15px;font-weight:600;margin-top:4px;"><span class="hl-word ${fin?'lit':''}">day.</span></div>`;
     res = fin ? `<b>${L("你让我一整天都很开心。","You made my day.")}</b>` : `<div>day</div><div class="note">${L("一天；白天","day; daytime")}</div>`;
-    cap = enabled ? (fin ? L("结合上下文","With surrounding context") : L("词典释义","Dictionary gloss")) : L("关闭时","When disabled");
+    cap = enabled ? (fin ? L("结合上下文自然翻译","Context-aware translation") : L("仅基础词典释义","Basic dictionary gloss")) : L("已关闭在线翻译","Online lookup disabled");
   } else if (kind === "ocr") {
-    sample = `<div style="border:${p>=1?'1.5px dashed var(--accent)':'1px solid var(--border)'};padding:10px;border-radius:7px;text-align:center;">🖼 Welcome</div>`;
+    sample = `<div style="border:${p>=1?'1.5px dashed var(--accent)':'1px solid var(--border)'};padding:10px;border-radius:7px;text-align:center;">Welcome</div>`;
     res = fin ? `<div class="note">Welcome</div><div style="font-size:15px;font-weight:600;">${L("欢迎","Welcome")}</div>` : `<span class="note">${L("图片文字不可直接选中","Image text cannot be selected directly")}</span>`;
     cap = enabled ? (fin ? L("识别并查询","Recognize and look up") : L("图片中的文字","Text inside image")) : L("关闭时","When disabled");
   } else {
@@ -294,7 +387,7 @@ function demoHTML(kind, enabled) {
   return `
     <div class="demo-head"><b>${title}</b><span>${L("效果演示","Preview")}</span>
       <span style="flex:1"></span>
-      <button class="icon-btn" onclick="runDemo('${kind}')">▶</button>
+      <button class="icon-btn" onclick="runDemo('${kind}')" title="${L("播放","Play")}">▶</button>
     </div>
     <div class="demo-stage">
       <div class="demo-sample">${sample}</div>
@@ -325,27 +418,286 @@ function langSelectHTML(id, val, allowSys, allowTarget) {
   opts += `<option value="custom" ${!known?"selected":""}>${L("其他语言…","Other…")}</option>`;
   return `<select id="${id}">${opts}</select>`;
 }
+function statusBadgeHTML() {
+  if (!S.prefs.online_enabled) {
+    return `<span class="badge off">${L("离线词典模式","Offline Dict")}</span>`;
+  }
+  if (S.configured) {
+    return `<span class="badge ok">● ${L("在线已就绪","Online Ready")} · ${esc(S.prefs.provider)}</span>`;
+  }
+  return `<span class="badge warn">● ${L("待配置 API Key","API Key Needed")}</span>`;
+}
+function onboardingBannerHTML() {
+  if (S.configured) return "";
+  return `
+    <div class="banner">
+      <div>
+        <div class="banner-title">${L("连接 AI API，开启完整高质量翻译","Connect an API Key for full-quality translation")}</div>
+        <p class="banner-body">${L(
+          "当前未保存 API Key。离线词典仅支持基础单词查词，无法翻译整句、段落或保持框选排版。在下方填入 DeepSeek / OpenAI 等兼容密钥即可立即启用。",
+          "No API key is saved yet. The offline dictionary only covers basic single words and cannot translate full sentences or region layouts. Add a DeepSeek / OpenAI-compatible key to enable online AI translation."
+        )}</p>
+      </div>
+      <div class="banner-actions">
+        ${S.tab !== "service" ? `<button class="btn primary" onclick="switchTab('service', true)">${L("立即配置 API","Set Up API")}</button>` : ""}
+        <button class="btn" onclick="switchTab('general', false)">${L("查看快捷键","Shortcuts")}</button>
+      </div>
+    </div>`;
+}
+function updateDraft(field, val) {
+  S.serviceDraft[field] = val;
+  S.serviceDirty = true;
+  if (field === "provider" && PROVIDERS[val]) {
+    if (PROVIDERS[val].url) S.serviceDraft.base_url = PROVIDERS[val].url;
+    if (PROVIDERS[val].model) S.serviceDraft.model = PROVIDERS[val].model;
+    S.serviceDraft.api_key = "";
+    S.testResult = null;
+    render();
+    return;
+  }
+  if (field === "base_url" || field === "model") {
+    S.testResult = null;
+    const hint = document.getElementById("svc-endpoint-hint");
+    if (hint) {
+      const urlChanged = S.configured && S.serviceDraft.base_url.trim() !== (S.prefs.base_url || "").trim();
+      hint.style.display = urlChanged ? "block" : "none";
+    }
+  }
+}
+function saveServiceDraft() {
+  const url = (S.serviceDraft.base_url || "").trim();
+  const model = (S.serviceDraft.model || "").trim();
+  if (!url || !model) {
+    S.testResult = { ok: false, message: L("请填写有效的 Base URL 和模型名称", "Enter a valid Base URL and model name") };
+    render();
+    return;
+  }
+  const urlChanged = url !== (S.prefs.base_url || "").trim();
+  if ((!S.configured || urlChanged) && !(S.serviceDraft.api_key || "").trim()) {
+    S.testResult = { ok: false, message: L("新服务地址需要输入对应的 API Key", "Enter the API Key for this endpoint") };
+    render();
+    const k = document.getElementById("svc-key");
+    if (k) k.focus();
+    return;
+  }
+  S.serviceDirty = false;
+  send({
+    type: "save_service",
+    provider: S.serviceDraft.provider,
+    base_url: url,
+    model,
+    region_vision_model: (S.serviceDraft.region_vision_model || "").trim(),
+    api_key: S.serviceDraft.api_key || ""
+  });
+}
+function runConnectionTest() {
+  const url = (S.serviceDraft.base_url || "").trim();
+  const model = (S.serviceDraft.model || "").trim();
+  if (!url || !model) {
+    S.testResult = { ok: false, message: L("请先填写 Base URL 和模型名称", "Enter Base URL and model first") };
+    render();
+    return;
+  }
+  S.testing = true;
+  S.testResult = null;
+  render();
+  send({
+    type: "test_connection",
+    provider: S.serviceDraft.provider,
+    base_url: url,
+    model,
+    api_key: S.serviceDraft.api_key || ""
+  });
+}
+function clearApiKey() {
+  send({ type: "clear_api_key" });
+  S.serviceDraft.api_key = "";
+  S.testResult = null;
+}
+
 function render() {
+  const scrollPane = document.getElementById("scroll-pane");
+  const prevScroll = scrollPane ? scrollPane.scrollTop : 0;
+
   const tabs = {
-    general: L("通用","General"),
-    translation: L("翻译","Translation"),
-    service: L("服务","Service"),
-    appearance: L("界面","Appearance"),
+    service: L("服务与框选","Service"),
+    general: L("快捷键与通用","General"),
+    translation: L("语言","Language"),
+    appearance: L("外观","Appearance"),
     usage: L("用量","Usage")
   };
+  const dotClass = !S.prefs.online_enabled ? "off" : S.configured ? "ok" : "warn";
   const shell = document.getElementById("shell");
   shell.className = S.prefs.settings_style === "paper" ? "shell paper" : "shell";
   document.getElementById("page-title").textContent = tabs[S.tab];
+  document.getElementById("top-badge").innerHTML = statusBadgeHTML();
+  document.getElementById("sidebar-foot").textContent = L("PressTrans v3.2.0 · 关闭窗口后仍在系统托盘运行", "PressTrans v3.2.0 · Runs in tray after closing");
+
   for (const k of Object.keys(tabs)) {
     const nb = document.getElementById("nav-" + k);
     const pt = document.getElementById("ptab-" + k);
-    if (nb) { nb.textContent = tabs[k]; nb.classList.toggle("active", S.tab === k); }
-    if (pt) { pt.textContent = tabs[k]; pt.classList.toggle("active", S.tab === k); }
+    const labelHtml = k === "service"
+      ? `<span>${tabs[k]}</span><span class="status-dot ${dotClass}"></span>`
+      : `<span>${tabs[k]}</span>`;
+    if (nb) { nb.innerHTML = labelHtml; nb.classList.toggle("active", S.tab === k); }
+    if (pt) {
+      pt.innerHTML = k === "service" ? `${tabs[k]} <span class="status-dot ${dotClass}"></span>` : tabs[k];
+      pt.classList.toggle("active", S.tab === k);
+    }
   }
 
   const c = document.getElementById("content");
-  if (S.tab === "general") {
+  if (S.tab === "service") {
+    const d = S.serviceDraft;
+    const urlChanged = S.configured && (d.base_url || "").trim() !== (S.prefs.base_url || "").trim();
+    const keyPlaceholder = (S.configured && !urlChanged)
+      ? L("已保存本机密钥（留空保持不变）", "Saved locally (leave blank to keep)")
+      : L("输入 sk-... API Key", "Enter sk-... API Key");
+    const deepseekVisionWarn = S.prefs.region_route === "vision"
+      && d.provider === "DeepSeek"
+      && !(d.region_vision_model || "").trim();
+
     c.innerHTML = `
+      ${onboardingBannerHTML()}
+      <div class="sec-title">${L("在线 AI 翻译服务（推荐）","Online AI Service (Recommended)")}</div>
+      <div class="card">
+        <div class="row">
+          <div class="row-info">
+            <span>${L("启用在线 AI 翻译","Enable Online AI Translation")}</span>
+            <span class="row-sub">${L("默认开启；未配置密钥时自动提示并临时回退离线词典","Enabled by default; falls back to dictionary if no key is saved")}</span>
+          </div>
+          <div class="ctrl" style="width:auto;">
+            <label class="switch"><input type="checkbox" ${S.prefs.online_enabled?"checked":""} onchange="savePrefs({online_enabled:this.checked})"><span class="slider"></span></label>
+          </div>
+        </div>
+        <div class="form-grid" style="border-top:1px solid var(--divider);">
+          <div class="form-row">
+            <label>${L("服务商","Provider")}</label>
+            <select id="svc-provider" onchange="updateDraft('provider', this.value)">
+              <option value="DeepSeek" ${d.provider==="DeepSeek"?"selected":""}>DeepSeek</option>
+              <option value="OpenAI" ${d.provider==="OpenAI"?"selected":""}>OpenAI</option>
+              <option value="Alibaba Cloud" ${d.provider==="Alibaba Cloud"?"selected":""}>Alibaba Cloud (百炼)</option>
+              <option value="Moonshot / Kimi" ${d.provider==="Moonshot / Kimi"?"selected":""}>Moonshot / Kimi</option>
+              <option value="Custom" ${d.provider==="Custom"?"selected":""}>Custom (OpenAI 兼容)</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>${L("主模型 (Model)","Model")}</label>
+            <input id="svc-model" type="text" value="${esc(d.model)}" oninput="updateDraft('model', this.value)" placeholder="deepseek-flash" />
+          </div>
+          <div class="form-row full">
+            <label>Base URL</label>
+            <input id="svc-url" type="text" value="${esc(d.base_url)}" oninput="updateDraft('base_url', this.value)" placeholder="https://api.deepseek.com" />
+          </div>
+          <div class="form-row full">
+            <label>API Key</label>
+            <div class="input-group">
+              <input id="svc-key" type="${S.showKey?"text":"password"}" value="${esc(d.api_key)}" oninput="updateDraft('api_key', this.value)" placeholder="${esc(keyPlaceholder)}" />
+              <button class="btn" onclick="S.showKey=!S.showKey;render();" title="${L("显示/隐藏","Show/Hide")}">${S.showKey ? L("隐藏","Hide") : L("显示","Show")}</button>
+            </div>
+            <span id="svc-endpoint-hint" class="row-sub" style="color:var(--warn-fg);display:${urlChanged?"block":"none"};">${L("检测到 Base URL 已切换，请输入新地址对应的 API Key 并保存。","Base URL changed — enter the key for the new endpoint and save.")}</span>
+          </div>
+          <div class="form-row full">
+            <details ${d.region_vision_model ? "open" : ""}>
+              <summary>${L("高级：单独配置多模态识图模型（可选）","Advanced: Vision Model (Optional)")}</summary>
+              <div style="padding-top:6px;">
+                <input id="svc-vmodel" type="text" value="${esc(d.region_vision_model)}" oninput="updateDraft('region_vision_model', this.value)" placeholder="${L("留空则沿用主模型（如 gpt-4.1-mini / qwen-vl-plus）","Leave blank to reuse main model")}" />
+              </div>
+            </details>
+          </div>
+        </div>
+        ${S.testResult ? `<div class="test-msg ${S.testResult.ok?"ok":"err"}">${S.testResult.ok?"✓ ":"✕ "}${esc(S.testResult.message)}</div>` : ""}
+        <div class="form-actions">
+          <div>
+            ${S.configured ? `<button class="btn danger" onclick="clearApiKey()">${L("清除密钥","Clear Key")}</button>` : `<span class="row-sub">${L("密钥仅保存在本机用户目录，绝不上传。","Stored locally under your user ACL.")}</span>`}
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn" ${S.testing?"disabled":""} onclick="runConnectionTest()">${S.testing ? L("测试中…","Testing…") : L("测试连接","Test Connection")}</button>
+            <button class="btn primary" onclick="saveServiceDraft()">${L("保存并启用","Save & Enable")}</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-title">${L("框选翻译","Region Translation")}</div>
+      <div class="card" style="padding:12px 16px;">
+        <div class="row-sub" style="font-weight:600;color:var(--fg);margin-bottom:2px;">${L("框选交互方式","Interaction Mode")}</div>
+        <div class="seg">
+          <button class="seg-btn ${S.prefs.region_interaction_mode!=="select_text"?"active":""}" onclick="savePrefs({region_interaction_mode:'click_copy'})">
+            <span class="seg-title">${L("点击整块复制","Click Block to Copy")}</span>
+            <span class="seg-desc">${L("单击任意译文块即可复制整段，悬停高亮","Click any block to copy it instantly")}</span>
+          </button>
+          <button class="seg-btn ${S.prefs.region_interaction_mode==="select_text"?"active":""}" onclick="savePrefs({region_interaction_mode:'select_text'})">
+            <span class="seg-title">${L("网页式逐字划选","Drag-Select Text")}</span>
+            <span class="seg-desc">${L("像网页一样拖拽选中、双击选词、Ctrl+C 复制","Select words like a webpage with Ctrl+C")}</span>
+          </button>
+        </div>
+        <div class="row-sub" style="font-weight:600;color:var(--fg);margin:10px 0 2px;padding-top:10px;border-top:1px solid var(--divider);">${L("框选识别引擎","Recognition Engine")}</div>
+        <div class="seg">
+          <button class="seg-btn ${S.prefs.region_route!=="vision"?"active":""}" onclick="savePrefs({region_route:'ocr_text'})">
+            <span class="seg-title">${L("本地 OCR + 文本模型（推荐）","Local OCR + Text LLM")}</span>
+            <span class="seg-desc">${L("速度快、省 token、支持 DeepSeek 等纯文本模型","Fast, low cost, works with DeepSeek")}</span>
+          </button>
+          <button class="seg-btn ${S.prefs.region_route==="vision"?"active":""}" onclick="savePrefs({region_route:'vision'})">
+            <span class="seg-title">${L("多模态直接识图","Multimodal Vision")}</span>
+            <span class="seg-desc">${L("需支持视觉的模型；DeepSeek 默认自动回退 OCR","Requires vision model; DeepSeek falls back to OCR")}</span>
+          </button>
+        </div>
+        ${deepseekVisionWarn ? `<div class="test-msg warn" style="margin:2px 0 8px;">${L("提示：DeepSeek 默认模型不支持图片输入，运行时将自动切换为「本地 OCR + 文本模型」，或展开上方「高级」填入支持视觉的模型。","Note: DeepSeek's default model does not accept images. PressTrans will automatically fall back to Local OCR + Text LLM unless you configure a Vision Model above.")}</div>` : ""}
+        ${S.prefs.region_route === "ocr_text" ? `
+        <div class="row" style="border-top:1px solid var(--divider);padding-bottom:2px;">
+          <div class="row-info">
+            <span>${L("无文字时自动回退识图","Auto Vision Fallback")}</span>
+            <span class="row-sub">${L("纯图表/手写区域未检测到文字时尝试多模态模型","Try Vision when OCR finds no clear text")}</span>
+          </div>
+          <div class="ctrl" style="width:auto;"><label class="switch"><input type="checkbox" ${S.prefs.region_vision_fallback?"checked":""} onchange="savePrefs({region_vision_fallback:this.checked})"><span class="slider"></span></label></div>
+        </div>` : ""}
+      </div>
+
+      <div class="sec-title">${L("指针取词辅助","Pointer Assist")}</div>
+      <div class="card">
+        <div class="row">
+          <div class="row-info">
+            <span>${L("屏幕识字 (OCR 回退)","Screen OCR Fallback")}</span>
+            <span class="row-sub">${L("指针下无法直接读取文字时，自动截图识别单词","Recognize text in images when UIA cannot read it")}</span>
+          </div>
+          <div class="ctrl" style="width:auto;">
+            <label class="switch"><input type="checkbox" ${S.prefs.screen_ocr_fallback?"checked":""} onchange="S.demo_kind='ocr';savePrefs({screen_ocr_fallback:this.checked});runDemo('ocr')"><span class="slider"></span></label>
+            <button class="icon-btn" onclick="runDemo('ocr')" title="${L("查看效果","Preview")}">▶</button>
+          </div>
+        </div>
+      </div>
+      <div id="demo-panel" class="demo-box">${demoHTML(S.demo_kind, S.demo_kind === "online" ? S.prefs.online_enabled : S.prefs.screen_ocr_fallback)}</div>
+      <div class="footer-row">
+        <span>${L("在线查询仅发送选中文字与上下文；密码框严格跳过。","Only selected text & context are sent; password fields are skipped.")}</span>
+        <button class="link" onclick="openPrivacyModal()">${L("隐私说明…","Privacy…")}</button>
+      </div>`;
+  } else if (S.tab === "general") {
+    c.innerHTML = `
+      ${onboardingBannerHTML()}
+      <div class="sec-title">${L("快捷开始","Quick Actions")}</div>
+      <div class="quick-bar">
+        <button class="btn primary" onclick="send({type:'start_region_translate'})">${L("立即框选翻译","Translate Region Now")}</button>
+        <button class="btn" onclick="send({type:'region_demo'})">${L("试一试框选演示","Try Region Demo")}</button>
+        <button class="btn" onclick="openManualModal()">${L("手动查询…","Manual Lookup…")}</button>
+        <button class="btn" onclick="send({type:'preview_popup'})">${L("预览浮窗","Preview Popover")}</button>
+        <button class="btn" onclick="openGestureModal()">${L("手势演示","Trigger Demo")}</button>
+      </div>
+      <div class="sec-title">${L("快捷键与触发","Shortcuts & Trigger")}</div>
+      <div class="card">
+        <div class="row"><span>${L("框选区域翻译","Translate Region")}</span><div class="ctrl" style="width:auto;"><span class="keycap">Ctrl + Shift + S</span></div></div>
+        <div class="row"><span>${L("查询选中文字","Look Up Selection")}</span><div class="ctrl" style="width:auto;"><span class="keycap">Alt + Shift + T</span></div></div>
+        <div class="row"><span>${L("查询指针下的词","Look Up Under Pointer")}</span><div class="ctrl" style="width:auto;"><span class="keycap">Alt + Shift + P</span></div></div>
+        <div class="row"><span>${L("鼠标快捷取词","Pointer Trigger")}</span>
+          <div class="ctrl"><select onchange="savePrefs({trigger_mode:this.value})">
+            <option value="middle_click" ${S.prefs.trigger_mode==="middle_click"?"selected":""}>${L("鼠标中键单击","Middle Click")}</option>
+            <option value="alt_click" ${S.prefs.trigger_mode==="alt_click"?"selected":""}>Alt + Click</option>
+            <option value="hold_left" ${S.prefs.trigger_mode==="hold_left"?"selected":""}>${L("长按左键 (350ms)","Hold Left (350ms)")}</option>
+            <option value="disabled" ${S.prefs.trigger_mode==="disabled"?"selected":""}>${L("关闭","Disabled")}</option>
+          </select></div>
+        </div>
+      </div>
+      <p class="note">${L("框选浮窗显示后：按空格对照原图、按 Esc 关闭、拖动或点击图钉固定，点击工具栏「划词」切换为网页式逐字选中复制。","In the region overlay: Space compares original, Esc closes, drag/Pin keeps open, and Select toggles webpage-style text selection.")}</p>
+      <div class="sec-title">${L("应用设置","App Settings")}</div>
       <div class="card">
         <div class="row"><span>${L("界面语言","Interface Language")}</span>
           <div class="ctrl"><select onchange="savePrefs({interface_language:this.value})">
@@ -356,40 +708,20 @@ function render() {
           </select></div>
         </div>
         <div class="row"><span>${L("显示系统托盘图标","Show Tray Icon")}</span>
-          <div class="ctrl"><label class="switch"><input type="checkbox" ${S.prefs.tray_icon_visible?"checked":""} onchange="savePrefs({tray_icon_visible:this.checked})"><span class="slider"></span></label></div>
+          <div class="ctrl" style="width:auto;"><label class="switch"><input type="checkbox" ${S.prefs.tray_icon_visible?"checked":""} onchange="savePrefs({tray_icon_visible:this.checked})"><span class="slider"></span></label></div>
         </div>
       </div>
-      <div class="card">
-        <div class="row"><span>${L("鼠标快捷取词","Pointer Trigger")}</span>
-          <div class="ctrl"><select onchange="savePrefs({trigger_mode:this.value})">
-            <option value="middle_click" ${S.prefs.trigger_mode==="middle_click"?"selected":""}>${L("鼠标中键单击","Middle Click")}</option>
-            <option value="alt_click" ${S.prefs.trigger_mode==="alt_click"?"selected":""}>Alt + Click</option>
-            <option value="hold_left" ${S.prefs.trigger_mode==="hold_left"?"selected":""}>${L("长按左键 (320ms)","Hold Left (320ms)")}</option>
-            <option value="disabled" ${S.prefs.trigger_mode==="disabled"?"selected":""}>${L("关闭","Disabled")}</option>
-          </select></div>
-        </div>
-        <div class="row"><span>${L("查询选中文字","Look Up Selection")}</span><div class="ctrl"><span class="keycap">Alt + Shift + T</span></div></div>
-        <div class="row"><span>${L("查询指针下的词","Look Up Under Pointer")}</span><div class="ctrl"><span class="keycap">Alt + Shift + P</span></div></div>
-        <div class="row"><span>${L("框选区域翻译","Translate Region")}</span><div class="ctrl"><span class="keycap">Ctrl + Shift + S</span></div></div>
-      </div>
-      <p class="note">${L("框选翻译浮窗出现后，可直接按空格对照原图、按 Esc 关闭，拖动或点击图钉即可固定。","In the region overlay, press Space to compare with the original, Esc to close, or drag / click Pin to keep open.")}</p>
       <details>
         <summary>${L("高级与诊断","Advanced & Diagnostics")}</summary>
         <div style="display:flex;flex-direction:column;gap:10px;padding-top:10px;">
-          <p class="note">${L("不限制应用名单：优先通过 UI Automation 直接读取文字，失败时可回退屏幕识字。受保护的输入框不支持。","Works across apps: reads via UI Automation first and falls back to Screen OCR if enabled. Protected password fields are skipped.")}</p>
-          ${S.capture_status ? `<p class="note" style="color:var(--fg)">${S.capture_status}</p>` : ""}
+          <p class="note">${L("优先通过 UI Automation 直接读取文字，失败时可回退屏幕识字。受保护的输入框不支持。","Reads via UI Automation first and falls back to Screen OCR if enabled. Password fields are skipped.")}</p>
+          ${S.capture_status ? `<p class="note" style="color:var(--fg)">${esc(S.capture_status)}</p>` : ""}
           <div><button class="btn" onclick="send({type:'capture_test'})">${L("测试取词（5 秒后）","Test Capture (in 5s)")}</button></div>
-          <p class="note">${L("点击后请将指针移动到其他应用的文字上，5 秒后自动检测取词并显示结果。关闭本窗口后 PressTrans 仍在后台运行。","Move your cursor onto text in another app; capture runs after 5 seconds. Closing this window keeps PressTrans running in the tray.")}</p>
         </div>
-      </details>
-      <div class="links-row">
-        <button class="link" onclick="openGestureModal()">${L("手势演示","Trigger Demo")}</button>
-        <button class="link" onclick="openManualModal()">${L("手动查询…","Manual Lookup…")}</button>
-        <button class="link" onclick="send({type:'preview_popup'})">${L("预览浮窗","Preview Popover")}</button>
-        <button class="link" onclick="send({type:'region_demo'})">${L("试一试框选翻译","Try Region Translation")}</button>
-      </div>`;
+      </details>`;
   } else if (S.tab === "translation") {
     c.innerHTML = `
+      ${onboardingBannerHTML()}
       <div class="card">
         <div class="row"><span>${L("译文语言","Translation Language")}</span>
           <div class="ctrl">${langSelectHTML("sel-target", S.prefs.target_language, true, false)}</div>
@@ -406,17 +738,18 @@ function render() {
         ${S.prefs.same_language_translate ? `<div class="row"><span>${L("另一种语言","Alternate Language")}</span><div class="ctrl">${langSelectHTML("sel-alt", S.prefs.alternate_language, false, false)}</div></div>` : ""}
       </div>
       <div class="card">
-        <div class="row"><span>${L("在线服务","Online Service")}</span>
-          <div class="ctrl">
-            <span class="note">${S.prefs.online_enabled ? S.prefs.provider : L("关闭","Off")}</span>
-            <button class="link" onclick="S.tab='service';render();">${L("管理…","Manage…")}</button>
+        <div class="row">
+          <span>${L("当前翻译引擎","Active Engine")}</span>
+          <div class="ctrl" style="width:auto;">
+            ${statusBadgeHTML()}
+            <button class="link" onclick="switchTab('service', false)">${L("管理…","Manage…")}</button>
           </div>
         </div>
       </div>
       <details>
-        <summary>${L("离线词典","Offline Dictionary")}</summary>
+        <summary>${L("关于离线词典回退","About Offline Dictionary Fallback")}</summary>
         <div style="display:flex;flex-direction:column;gap:6px;padding-top:8px;">
-          <p class="note">${L("英语 → 中文 · 无需账户，断网也可查询。复杂句可能只提供部分词组释义。","English → Simplified Chinese. Works offline without an API key; complex sentences fall back to phrase glosses.")}</p>
+          <p class="note">${L("离线词典仅覆盖基础英语单词 → 简体中文释义，主要用于断网或尚未配置 API Key 时的临时回退。要获得准确整句与段落翻译，请保持「服务与框选」中的在线 AI 翻译开启并配置密钥。","The offline dictionary only covers basic English words to Simplified Chinese as a temporary fallback. Keep Online AI Translation enabled with an API key for accurate sentences and region layouts.")}</p>
         </div>
       </details>`;
     const bindLang = (id, field) => {
@@ -429,44 +762,6 @@ function render() {
     bindLang("sel-target", "target_language");
     bindLang("sel-expl", "explanation_language");
     bindLang("sel-alt", "alternate_language");
-  } else if (S.tab === "service") {
-    c.innerHTML = `
-      <div class="card">
-        <div class="row"><span>${L("在线释义","Online Lookup")}</span>
-          <div class="ctrl">
-            <label class="switch"><input type="checkbox" ${S.prefs.online_enabled?"checked":""} onchange="S.demo_kind='online';savePrefs({online_enabled:this.checked});runDemo('online')"><span class="slider"></span></label>
-            <button class="icon-btn" onclick="runDemo('online')" title="${L("查看效果","Preview")}">▶</button>
-          </div>
-        </div>
-        <div class="row"><span>${S.prefs.provider}</span>
-          <div class="ctrl">
-            <span class="note" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${S.prefs.model}</span>
-            <button class="btn" onclick="openServiceModal()">${L("配置…","Configure…")}</button>
-          </div>
-        </div>
-        <div class="row"><span>${L("屏幕识字","Screen OCR")}</span>
-          <div class="ctrl">
-            <label class="switch"><input type="checkbox" ${S.prefs.screen_ocr_fallback?"checked":""} onchange="S.demo_kind='ocr';savePrefs({screen_ocr_fallback:this.checked});runDemo('ocr')"><span class="slider"></span></label>
-            <button class="icon-btn" onclick="runDemo('ocr')" title="${L("查看效果","Preview")}">▶</button>
-          </div>
-        </div>
-        <div class="row"><span>${L("框选翻译模式","Region Mode")}</span>
-          <div class="ctrl"><select onchange="savePrefs({region_route:this.value})">
-            <option value="ocr_text" ${S.prefs.region_route==="ocr_text"?"selected":""}>${L("本地 OCR + 文本模型","Local OCR + Text LLM")}</option>
-            <option value="vision" ${S.prefs.region_route==="vision"?"selected":""}>${L("多模态直接识图","Multimodal Vision")}</option>
-          </select></div>
-        </div>
-        ${S.prefs.region_route === "ocr_text" ? `
-        <div class="row"><span>${L("无文字时自动回退识图","Auto Vision Fallback")}</span>
-          <div class="ctrl"><label class="switch"><input type="checkbox" ${S.prefs.region_vision_fallback?"checked":""} onchange="savePrefs({region_vision_fallback:this.checked})"><span class="slider"></span></label></div>
-        </div>` : ""}
-      </div>
-      ${S.prefs.online_enabled && !S.configured ? `<div style="display:flex;justify-content:space-between;align-items:center;"><p class="note">${L("尚未配置在线服务密钥","Online API key is not saved yet")}</p><button class="btn" onclick="openServiceModal()">${L("配置…","Configure…")}</button></div>` : ""}
-      <div id="demo-panel" class="demo-box">${demoHTML(S.demo_kind, S.demo_kind === "online" ? S.prefs.online_enabled : S.prefs.screen_ocr_fallback)}</div>
-      <div class="footer-row">
-        <span>${L("在线查询仅发送文字与上下文；本地密码框与密钥严格隔离。","Online queries send only text and context; password fields are blocked and keys stay local.")}</span>
-        <button class="link" onclick="openPrivacyModal()">${L("权限与隐私…","Privacy…")}</button>
-      </div>`;
   } else if (S.tab === "appearance") {
     const pInk = S.prefs.popup_ink === "blue" ? "#1d4ed8" : S.prefs.popup_ink === "green" ? "#15803d" : S.prefs.popup_ink === "plum" ? "#7e22ce" : "var(--fg)";
     const pBg = S.prefs.popup_style === "graphite" ? "#26272c" : S.prefs.popup_style === "paper" ? "#fdfcf8" : "var(--surface)";
@@ -495,7 +790,7 @@ function render() {
           </select></div>
         </div>
         <div class="row"><span>${L("字号","Font Size")} (${Math.round(S.prefs.popup_font_size)} pt)</span>
-          <div class="ctrl"><input type="range" min="16" max="24" step="1" value="${S.prefs.popup_font_size}" oninput="savePrefs({popup_font_size:Number(this.value)})" style="width:100%" /></div>
+          <div class="ctrl"><input type="range" min="16" max="24" step="1" value="${S.prefs.popup_font_size}" oninput="savePrefs({popup_font_size:Number(this.value)}, true)" style="width:100%" /></div>
         </div>
         <div class="row"><span>${L("墨色","Text Ink")}</span>
           <div class="ctrl"><select onchange="savePrefs({popup_ink:this.value})">
@@ -506,10 +801,10 @@ function render() {
           </select></div>
         </div>
         <div class="row"><span>${L("透明度","Opacity")} (${Math.round(S.prefs.popup_opacity*100)}%)</span>
-          <div class="ctrl"><input type="range" min="0.80" max="1.00" step="0.02" value="${S.prefs.popup_opacity}" oninput="savePrefs({popup_opacity:Number(this.value)})" style="width:100%" /></div>
+          <div class="ctrl"><input type="range" min="0.80" max="1.00" step="0.02" value="${S.prefs.popup_opacity}" oninput="savePrefs({popup_opacity:Number(this.value)}, true)" style="width:100%" /></div>
         </div>
         <div class="row"><span>${L("清晰字符高亮","Crisp Glyph Highlight")}</span>
-          <div class="ctrl"><label class="switch"><input type="checkbox" ${S.prefs.precise_highlight_enabled?"checked":""} onchange="savePrefs({precise_highlight_enabled:this.checked})"><span class="slider"></span></label></div>
+          <div class="ctrl" style="width:auto;"><label class="switch"><input type="checkbox" ${S.prefs.precise_highlight_enabled?"checked":""} onchange="savePrefs({precise_highlight_enabled:this.checked})"><span class="slider"></span></label></div>
         </div>
       </div>
       <div class="preview-card" style="background:${pBg};opacity:${S.prefs.popup_style==='glass'?S.prefs.popup_opacity:1};">
@@ -533,10 +828,10 @@ function render() {
         const tok = r.usage ? `${r.usage.total.toLocaleString()} tokens` : L("未返回","N/A");
         return `<div class="usage-item">
           <div class="usage-head" onclick="S.usage_expanded=(S.usage_expanded==='${r.id}'?null:'${r.id}');render();">
-            <div><div>${dt}</div><div class="note">${r.model}</div></div>
+            <div><div>${dt}</div><div class="note">${esc(r.model)}</div></div>
             <div style="font-variant-numeric:tabular-nums;">${tok} ${exp?"▾":"▸"}</div>
           </div>
-          ${exp ? `<div class="footer-row"><span>${r.provider}</span><span>${r.detail?L("详细释义","Detail"):L("简短释义","Brief")} · ${r.status}</span></div>
+          ${exp ? `<div class="footer-row"><span>${esc(r.provider)}</span><span>${r.detail?L("详细释义","Detail"):L("简短释义","Brief")} · ${esc(r.status)}</span></div>
           ${r.usage ? `<div class="usage-grid">
             <div><div class="note">${L("输入","Input")}</div><b>${r.usage.input.toLocaleString()}</b></div>
             <div><div class="note">${L("输出","Output")}</div><b>${r.usage.output.toLocaleString()}</b></div>
@@ -556,6 +851,7 @@ function render() {
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <b style="font-size:12px;">${L("每次查询","Requests")}</b>
         <div style="display:flex;gap:8px;align-items:center;font-size:12px;">
+          <button class="btn" onclick="loadUsage(S.usage_offset)">${L("刷新","Refresh")}</button>
           <button class="btn" ${S.usage_offset===0?"disabled":""} onclick="loadUsage(${Math.max(0,S.usage_offset-50)})">◀</button>
           <span class="note">${curPage} / ${totalPages}</span>
           <button class="btn" ${(S.usage_offset+50>=u.count)?"disabled":""} onclick="loadUsage(${S.usage_offset+50})">▶</button>
@@ -567,29 +863,14 @@ function render() {
         <span>${((u.bytes||0)/1024).toFixed(1)} KB</span>
       </div>`;
   }
+
+  if (scrollPane) scrollPane.scrollTop = prevScroll;
 }
 
 function loadUsage(offset) {
   S.usage_offset = offset;
   S.usage_expanded = null;
   send({ type: "load_usage", offset });
-}
-function openServiceModal() {
-  document.getElementById("ms-title").textContent = L("在线服务配置","Online Service Configuration");
-  document.getElementById("ms-prov-lbl").textContent = L("服务商","Provider");
-  document.getElementById("ms-model-lbl").textContent = L("模型名称","Model");
-  document.getElementById("ms-vmodel-lbl").textContent = L("识图模型（可选，留空沿用主模型）","Vision Model (Optional)");
-  document.getElementById("ms-note").textContent = L("API Key 仅保存在本机当前用户数据目录（ACL 严格限权），不与请求正文同库。切换 Base URL 后需重新输入 Key。","API Key is stored locally under your user ACL directory. Changing Base URL requires saving the key for the new endpoint.");
-  document.getElementById("ms-cancel").textContent = L("取消","Cancel");
-  document.getElementById("ms-save").textContent = L("保存","Save");
-  document.getElementById("ms-provider").value = S.prefs.provider;
-  document.getElementById("ms-url").value = S.prefs.base_url;
-  document.getElementById("ms-model").value = S.prefs.model;
-  document.getElementById("ms-vmodel").value = S.prefs.region_vision_model || "";
-  document.getElementById("ms-key").value = "";
-  document.getElementById("ms-key").placeholder = L("留空保留当前地址的密钥","Leave blank to keep existing key");
-  document.getElementById("ms-err").style.display = "none";
-  document.getElementById("modal-service").classList.add("open");
 }
 function openManualModal() {
   document.getElementById("mm-title").textContent = L("手动查询","Manual Lookup");
@@ -617,40 +898,8 @@ function openGestureModal() {
 }
 
 document.querySelectorAll("[data-tab]").forEach(btn => {
-  btn.onclick = () => {
-    S.tab = btn.getAttribute("data-tab");
-    render();
-    if (S.tab === "usage") loadUsage(S.usage_offset);
-  };
+  btn.onclick = () => switchTab(btn.getAttribute("data-tab"), false);
 });
-document.getElementById("ms-provider").onchange = e => {
-  const p = PROVIDERS[e.target.value];
-  if (p) {
-    if (p.url) document.getElementById("ms-url").value = p.url;
-    if (p.model) document.getElementById("ms-model").value = p.model;
-  }
-  document.getElementById("ms-key").value = "";
-};
-document.getElementById("ms-cancel").onclick = () => document.getElementById("modal-service").classList.remove("open");
-document.getElementById("ms-save").onclick = () => {
-  const url = document.getElementById("ms-url").value.trim();
-  const model = document.getElementById("ms-model").value.trim();
-  if (!url || !model) {
-    const err = document.getElementById("ms-err");
-    err.textContent = L("请填写有效的 Base URL 与模型名称","Enter a valid Base URL and model name");
-    err.style.display = "block";
-    return;
-  }
-  send({
-    type: "save_service",
-    provider: document.getElementById("ms-provider").value,
-    base_url: url,
-    model,
-    region_vision_model: document.getElementById("ms-vmodel").value.trim(),
-    api_key: document.getElementById("ms-key").value
-  });
-  document.getElementById("modal-service").classList.remove("open");
-};
 document.getElementById("mm-input").oninput = e => {
   const count = [...e.target.value].length;
   document.getElementById("mm-count").textContent = `${count} / 1000`;
@@ -668,11 +917,21 @@ document.getElementById("mp-done").onclick = () => document.getElementById("moda
 document.getElementById("mg-done").onclick = () => document.getElementById("modal-gesture").classList.remove("open");
 
 window.__PT_APPLY_STATE__ = st => {
+  const wasHydrated = S.hydrated;
   S.prefs = st.prefs;
   S.configured = !!st.configured;
+  S.is_first_run = !!st.is_first_run;
   S.effective_locale = st.effective_locale || S.effective_locale;
   if (st.capture_status !== undefined) S.capture_status = st.capture_status;
+  if (st.initial_tab && (!wasHydrated || st.initial_tab)) {
+    S.tab = st.initial_tab;
+  }
+  if (!wasHydrated || !S.serviceDirty) {
+    syncDraftFromPrefs();
+  }
+  S.hydrated = true;
   render();
+  if (S.tab === "usage") loadUsage(S.usage_offset);
   if (st.open_manual) openManualModal();
 };
 window.__PT_APPLY_USAGE__ = page => {
@@ -683,8 +942,18 @@ window.__PT_CAPTURE_STATUS__ = msg => {
   S.capture_status = msg;
   if (S.tab === "general") render();
 };
+window.__PT_TEST_RESULT__ = res => {
+  S.testing = false;
+  S.testResult = { ok: !!res.ok, message: res.message || "" };
+  render();
+  showToast(res.ok ? "ok" : "err", res.message || (res.ok ? L("连接成功","Connected") : L("连接失败","Failed")));
+};
+window.__PT_TOAST__ = t => {
+  if (t && t.message) showToast(t.kind || "ok", t.message);
+};
 
 render();
+send({ type: "ready" });
 </script>
 </body>
 </html>

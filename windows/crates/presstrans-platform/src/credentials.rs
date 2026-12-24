@@ -13,7 +13,7 @@ use windows::Win32::Security::Authorization::{
 };
 use windows::Win32::Security::{
     GetSecurityDescriptorDacl, ACL, DACL_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION,
-    PSECURITY_DESCRIPTOR,
+    PSECURITY_DESCRIPTOR, UNPROTECTED_DACL_SECURITY_INFORMATION,
 };
 
 use super::preferences::AppPreferences;
@@ -88,7 +88,6 @@ impl Credentials {
         if let Some(parent) = path.parent() {
             if !parent.as_os_str().is_empty() {
                 std::fs::create_dir_all(parent)?;
-                restrict_owner_only(parent);
             }
         }
 
@@ -160,5 +159,72 @@ pub fn restrict_owner_only(path: &Path) {
         if !sd.0.is_null() {
             let _ = LocalFree(HLOCAL(sd.0));
         }
+    }
+}
+
+/// Resets a file or directory DACL to inherit ACEs from its parent (equivalent to `icacls /reset`).
+/// Uses a valid empty ACL with `UNPROTECTED_DACL_SECURITY_INFORMATION` (never a NULL DACL).
+pub fn restore_inherited_dacl(path: &Path) {
+    let mut wide: Vec<u16> = OsStr::new(path).encode_wide().collect();
+    wide.push(0);
+
+    unsafe {
+        let mut sd = PSECURITY_DESCRIPTOR::default();
+        if ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            w!("D:"),
+            SDDL_REVISION_1,
+            &mut sd,
+            None,
+        )
+        .is_err()
+        {
+            return;
+        }
+        let mut dacl_present = BOOL(0);
+        let mut dacl_defaulted = BOOL(0);
+        let mut pacl: *mut ACL = std::ptr::null_mut();
+        if GetSecurityDescriptorDacl(sd, &mut dacl_present, &mut pacl, &mut dacl_defaulted).is_ok()
+            && dacl_present.as_bool()
+        {
+            let res = SetNamedSecurityInfoW(
+                PWSTR(wide.as_mut_ptr()),
+                SE_FILE_OBJECT,
+                DACL_SECURITY_INFORMATION | UNPROTECTED_DACL_SECURITY_INFORMATION,
+                None,
+                None,
+                Some(pacl),
+                None,
+            );
+            let _ = res == ERROR_SUCCESS;
+        }
+        if !sd.0.is_null() {
+            let _ = LocalFree(HLOCAL(sd.0));
+        }
+    }
+}
+
+/// Self-heals `%LOCALAPPDATA%\PressTrans` and `usage.sqlite` permissions damaged by older builds
+/// that applied a non-inheriting protected DACL to the shared app data directory, while keeping
+/// `provider.json` strictly owner-only.
+pub fn repair_app_data_permissions() {
+    let dir = AppPreferences::app_data_dir();
+    if !dir.exists() {
+        return;
+    }
+    restore_inherited_dacl(&dir);
+    for name in [
+        "usage.sqlite",
+        "usage.sqlite-journal",
+        "usage.sqlite-wal",
+        "usage.sqlite-shm",
+    ] {
+        let p = dir.join(name);
+        if p.exists() {
+            restore_inherited_dacl(&p);
+        }
+    }
+    let cred = dir.join("provider.json");
+    if cred.exists() {
+        restrict_owner_only(&cred);
     }
 }

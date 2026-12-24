@@ -10,10 +10,10 @@ use presstrans_core::{
     SourceMode, SurfaceTheme, UsageLedger,
 };
 use presstrans_platform::{
-    apply_sampled_colors, capture_rect, clipboard, crop_rgba, encode_jpeg_data_url, infer_theme,
-    monitor_for_point, monitor_for_rect, recognize_region, start_dismissal_hooks,
-    stop_dismissal_hooks, system_dark_mode, AppPreferences, Credentials, RegionTranslationRoute,
-    ServiceProvider,
+    apply_sampled_colors, capture_rect, clipboard, crop_rgba, encode_jpeg_data_url,
+    monitor_for_point, monitor_for_rect, quick_infer_theme, recognize_region,
+    start_dismissal_hooks, stop_dismissal_hooks, system_dark_mode, AppPreferences, Credentials,
+    RegionTranslationRoute, ServiceProvider,
 };
 use presstrans_render::{
     ActiveRegionRoute, D2DResources, RegionOverlayAction, RegionOverlayState, RegionOverlayWindow,
@@ -60,6 +60,10 @@ pub enum RegionEvent {
         gen: u64,
         message: String,
     },
+    SetNotice {
+        gen: u64,
+        notice: Option<String>,
+    },
     ClearCopyBadge {
         gen: u64,
     },
@@ -83,6 +87,7 @@ pub struct RegionCoordinator {
     pub active_cancel: Option<CancellationToken>,
     pub screen_rect: Rect,
     pub work_area: Rect,
+    pub screen_scale: f64,
     pub last_ocr_blocks: Vec<LayoutTextBlock>,
     pub last_ocr_doc: Option<RegionTranslationDocument>,
 }
@@ -96,6 +101,7 @@ impl RegionCoordinator {
             active_cancel: None,
             screen_rect: Rect::ZERO,
             work_area: Rect::ZERO,
+            screen_scale: 1.0,
             last_ocr_blocks: Vec::new(),
             last_ocr_doc: None,
         })
@@ -127,9 +133,14 @@ impl RegionCoordinator {
             width,
             height,
         );
+        let scale = mon.scale.max(1.0);
         self.screen_rect = rect;
         self.work_area = mon.work_area;
-        let doc = RegionMockTemplates::build(Size::new(rect.width, rect.height), SurfaceTheme::Light);
+        self.screen_scale = scale;
+        let doc = RegionMockTemplates::build(
+            Size::new(rect.width / scale, rect.height / scale),
+            SurfaceTheme::Light,
+        );
         let translated_ids = doc.blocks.iter().map(|b| b.id.clone()).collect();
         let mut st = build_base_state(prefs, rect);
         st.phase = RegionPhase::Ready;
@@ -137,15 +148,17 @@ impl RegionCoordinator {
         st.surface_mode = RegionSurfaceMode::Canvas;
         st.active_route = ActiveRegionRoute::MockTemplate;
         st.translated_block_ids = translated_ids;
-        self.overlay.present(rect, mon.work_area, st);
+        self.overlay.present(rect, mon.work_area, scale, st);
     }
 
     pub fn begin_capture_and_translate(&mut self, rect: Rect, ctx: RegionRunCtx<'_>) {
         self.cancel();
         let gen = self.generation;
         let mon = monitor_for_rect(rect);
+        let scale = mon.scale.max(1.0);
         self.screen_rect = rect;
         self.work_area = mon.work_area;
+        self.screen_scale = scale;
         self.last_ocr_blocks.clear();
         self.last_ocr_doc = None;
 
@@ -158,23 +171,23 @@ impl RegionCoordinator {
             st.phase = RegionPhase::Error(
                 tr("未能截取选区画面，请重试。", &ctx.prefs.interface_language).to_string(),
             );
-            self.overlay.present(rect, mon.work_area, st);
+            self.overlay.present(rect, mon.work_area, scale, st);
             start_dismissal_hooks(ctx.coord_hwnd, self.overlay.hwnd());
             return;
         };
 
-        st.document.theme = infer_theme(Some(&img));
+        st.document.theme = quick_infer_theme(&img);
         st.captured_image = Some(img.clone());
         st.surface_mode = RegionSurfaceMode::InPlace;
         st.phase = RegionPhase::Recognizing;
-        self.overlay.present(rect, mon.work_area, st);
+        self.overlay.present(rect, mon.work_area, scale, st);
         start_dismissal_hooks(ctx.coord_hwnd, self.overlay.hwnd());
 
         let online_ready = is_online_ready(ctx.prefs);
         let cancel = CancellationToken::new();
         self.active_cancel = Some(cancel.clone());
         let prefs_c = ctx.prefs.clone();
-        let canvas_size = Size::new(rect.width, rect.height);
+        let canvas_size = Size::new(rect.width / scale, rect.height / scale);
         let dict = ctx.dict;
         let ledger = ctx.ledger;
         let post = ctx.post;
@@ -215,7 +228,8 @@ impl RegionCoordinator {
         let gen = self.generation;
         let cancel = CancellationToken::new();
         self.active_cancel = Some(cancel.clone());
-        let canvas_size = Size::new(self.screen_rect.width, self.screen_rect.height);
+        let scale = self.screen_scale.max(1.0);
+        let canvas_size = Size::new(self.screen_rect.width / scale, self.screen_rect.height / scale);
         let online_ready = is_online_ready(prefs);
         let prefs_c = prefs.clone();
         let blocks = self.last_ocr_blocks.clone();
@@ -272,7 +286,8 @@ impl RegionCoordinator {
         let gen = self.generation;
         let cancel = CancellationToken::new();
         self.active_cancel = Some(cancel.clone());
-        let canvas_size = Size::new(self.screen_rect.width, self.screen_rect.height);
+        let scale = self.screen_scale.max(1.0);
+        let canvas_size = Size::new(self.screen_rect.width / scale, self.screen_rect.height / scale);
         let prefs_c = prefs.clone();
 
         self.overlay.update_state(|st| {
@@ -313,6 +328,26 @@ impl RegionCoordinator {
                         RegionSurfaceMode::InPlace
                     };
                 });
+            }
+            RegionOverlayAction::ToggleInteractionMode
+            | RegionOverlayAction::Reselect
+            | RegionOverlayAction::OpenSettings => {
+                // Persisted and handled by AppCoordinator in main.rs.
+            }
+            RegionOverlayAction::CopyText(text) => {
+                if !text.is_empty() {
+                    let _ = clipboard::copy_text(&text);
+                    let gen = self.generation;
+                    self.overlay.update_state(|st| {
+                        st.copied_all = true;
+                        st.copied_block_id = None;
+                    });
+                    let post_c = Arc::clone(&post);
+                    runtime.spawn(async move {
+                        tokio::time::sleep(Duration::from_millis(1200)).await;
+                        post_c(RegionEvent::ClearCopyBadge { gen });
+                    });
+                }
             }
             RegionOverlayAction::TogglePin => {
                 self.overlay.update_state(|st| st.is_pinned = !st.is_pinned);
@@ -386,8 +421,18 @@ impl RegionCoordinator {
             RegionEvent::ApplyOcrDoc { gen, doc } if gen == self.generation => {
                 self.last_ocr_blocks = doc.blocks.clone();
                 self.last_ocr_doc = Some(doc.clone());
+                let untranslatable: HashSet<String> = doc
+                    .blocks
+                    .iter()
+                    .filter(|b| {
+                        b.is_code_identifier
+                            || RegionBlockMerger::is_pure_math_or_numeric(&b.source)
+                    })
+                    .map(|b| b.id.clone())
+                    .collect();
                 self.overlay.update_state(|st| {
                     st.document = doc;
+                    st.translated_block_ids.extend(untranslatable);
                 });
             }
             RegionEvent::ApplyReadyDoc {
@@ -500,6 +545,11 @@ impl RegionCoordinator {
                     st.phase = RegionPhase::Error(message);
                 });
             }
+            RegionEvent::SetNotice { gen, notice } if gen == self.generation => {
+                self.overlay.update_state(|st| {
+                    st.status_notice = notice;
+                });
+            }
             _ => {}
         }
     }
@@ -522,6 +572,7 @@ fn build_base_state(prefs: &AppPreferences, rect: Rect) -> RegionOverlayState {
             Vec::new(),
         ),
         online_configured: is_online_ready(prefs),
+        interaction_mode: prefs.region_interaction_mode,
         dark_mode: system_dark_mode(),
         popup_style: prefs.popup_style,
         popup_font: prefs.popup_font,
@@ -623,7 +674,8 @@ async fn translate_blocks_online(
     let mut cached_map = HashMap::new();
     let mut missing = Vec::new();
     for block in &translatable {
-        let key = CacheKey::new(&block.source, &effective_target, block.concise);
+        let cache_src = block.styled_source.as_deref().unwrap_or(&block.source);
+        let key = CacheKey::new(cache_src, &effective_target, block.concise);
         if let Some(hit) = cache.get(&key) {
             cached_map.insert(block.id.clone(), hit);
         } else {
@@ -633,7 +685,7 @@ async fn translate_blocks_online(
     if !cached_map.is_empty() {
         post(RegionEvent::ApplyTextUpdates {
             gen,
-            updates: cached_map,
+            updates: cached_map.clone(),
             route: ActiveRegionRoute::OcrTextLlm,
         });
     }
@@ -642,11 +694,10 @@ async fn translate_blocks_online(
         let system_prompt =
             RegionTranslationCodec::compact_text_system_prompt(&policy, &effective_target);
         let model = prefs.model.trim().to_string();
-        let sem = Arc::new(Semaphore::new(3));
+        let sem = Arc::new(Semaphore::new(4));
         let mut handles = Vec::new();
 
-        for chunk in missing.chunks(20) {
-            let chunk_vec = chunk.to_vec();
+        for chunk_vec in RegionTranslationCodec::partition_balanced_chunks(&missing) {
             let sem_c = Arc::clone(&sem);
             let prefs_c = prefs.clone();
             let ledger_c = ledger.clone();
@@ -670,6 +721,7 @@ async fn translate_blocks_online(
                 ]);
                 let max_tokens = (chunk_vec.len() as u32 * 70 + 300).clamp(1024, 4096);
                 let last_sent = Arc::new(std::sync::Mutex::new(HashMap::new()));
+                let last_emit = Arc::new(std::sync::Mutex::new(None::<std::time::Instant>));
                 let (raw, _) = stream_raw_completion(
                     CompletionRequest {
                         prefs: &prefs_c,
@@ -684,11 +736,22 @@ async fn translate_blocks_online(
                     &cancel_c,
                     {
                         let last_sent = Arc::clone(&last_sent);
+                        let last_emit = Arc::clone(&last_emit);
                         let post_c = Arc::clone(&post_c);
                         move |accumulated| {
                             let last_sent = Arc::clone(&last_sent);
+                            let last_emit = Arc::clone(&last_emit);
                             let post_c = Arc::clone(&post_c);
                             Box::pin(async move {
+                                let should_emit = {
+                                    let guard = last_emit.lock().unwrap();
+                                    guard
+                                        .map(|t| t.elapsed() >= Duration::from_millis(50))
+                                        .unwrap_or(true)
+                                };
+                                if !should_emit {
+                                    return;
+                                }
                                 let parsed = RegionTranslationCodec::parse_compact_updates(
                                     &accumulated,
                                     false,
@@ -704,6 +767,7 @@ async fn translate_blocks_online(
                                         }
                                     };
                                     if changed {
+                                        *last_emit.lock().unwrap() = Some(std::time::Instant::now());
                                         post_c(RegionEvent::ApplyTextUpdates {
                                             gen,
                                             updates: parsed,
@@ -726,9 +790,10 @@ async fn translate_blocks_online(
                             t,
                         );
                         if !sanitized.is_empty() {
+                            let cache_src = b.styled_source.as_deref().unwrap_or(&b.source);
                             RegionTranslationCache::shared().set(
                                 sanitized,
-                                CacheKey::new(&b.source, &eff_c, b.concise),
+                                CacheKey::new(cache_src, &eff_c, b.concise),
                             );
                         }
                     }
@@ -753,15 +818,84 @@ async fn translate_blocks_online(
         if cancel.is_cancelled() {
             return;
         }
-        if merged.is_empty() {
+        if merged.is_empty() && cached_map.is_empty() {
             offline_fallback_blocks(gen, blocks, canvas_size, &prefs, dict, &cancel, &post, any_error);
+            return;
+        }
+        if merged.is_empty() && !cached_map.is_empty() {
+            if let Some(err_msg) = any_error {
+                post(RegionEvent::SetNotice {
+                    gen,
+                    notice: Some(err_msg),
+                });
+            }
+            post(RegionEvent::Finish {
+                gen,
+                route: ActiveRegionRoute::OcrTextLlm,
+            });
             return;
         }
         post(RegionEvent::ApplyTextUpdates {
             gen,
-            updates: merged,
+            updates: merged.clone(),
             route: ActiveRegionRoute::OcrTextLlm,
         });
+
+        // Targeted single retry pass if 1..=8 requested block IDs were dropped by the model.
+        let dropped: Vec<LayoutTextBlock> = missing
+            .iter()
+            .filter(|b| !merged.contains_key(&b.id) && !cached_map.contains_key(&b.id))
+            .cloned()
+            .collect();
+        if (1..=8).contains(&dropped.len()) && !cancel.is_cancelled() {
+            let payload = RegionTranslationCodec::compact_text_user_payload(&dropped);
+            let messages = json!([
+                { "role": "system", "content": system_prompt },
+                { "role": "user", "content": payload }
+            ]);
+            let max_tokens = (dropped.len() as u32 * 80 + 256).clamp(512, 2048);
+            if let Ok((raw, _)) = stream_raw_completion(
+                CompletionRequest {
+                    prefs: &prefs,
+                    ledger: ledger.as_ref(),
+                    model: &model,
+                    messages,
+                    max_tokens,
+                    temperature: 0.0,
+                    detail_flag: false,
+                    is_vision: false,
+                },
+                &cancel,
+                |_| Box::pin(async {}),
+            )
+            .await
+            {
+                let retry_map = RegionTranslationCodec::parse_compact_updates(&raw, true);
+                if !retry_map.is_empty() {
+                    for b in &dropped {
+                        if let Some(t) = retry_map.get(&b.id) {
+                            let sanitized = RegionTranslationCodec::sanitize_translation(
+                                &b.source,
+                                b.styled_source.as_deref(),
+                                t,
+                            );
+                            if !sanitized.is_empty() {
+                                let cache_src = b.styled_source.as_deref().unwrap_or(&b.source);
+                                RegionTranslationCache::shared().set(
+                                    sanitized,
+                                    CacheKey::new(cache_src, &effective_target, b.concise),
+                                );
+                            }
+                        }
+                    }
+                    post(RegionEvent::ApplyTextUpdates {
+                        gen,
+                        updates: retry_map,
+                        route: ActiveRegionRoute::OcrTextLlm,
+                    });
+                }
+            }
+        }
     }
 
     // Refine math-heavy blocks with micro-crops when a vision-capable endpoint is configured.
@@ -875,7 +1009,7 @@ async fn run_vision_pipeline(
     img: RgbaImage,
     canvas_size: Size,
     prefs: AppPreferences,
-    _dict: Option<Arc<OfflineDictionary>>,
+    dict: Option<Arc<OfflineDictionary>>,
     ledger: Option<Arc<UsageLedger>>,
     cancel: CancellationToken,
     post: PostRegionEvent,
@@ -913,6 +1047,33 @@ async fn run_vision_pipeline(
                 gen,
                 route: ActiveRegionRoute::VisionLlm,
             });
+            return;
+        }
+
+        if prefs.provider == ServiceProvider::DeepSeek && prefs.region_vision_model.trim().is_empty()
+        {
+            post(RegionEvent::SetNotice {
+                gen,
+                notice: Some(
+                    tr(
+                        "DeepSeek 默认模型不支持识图，已自动切换为「本地 OCR + 文本模型」翻译。",
+                        &prefs.interface_language,
+                    )
+                    .to_string(),
+                ),
+            });
+            translate_blocks_online(
+                gen,
+                img,
+                anchor_blocks,
+                canvas_size,
+                prefs,
+                dict,
+                ledger,
+                cancel,
+                post,
+            )
+            .await;
             return;
         }
 
@@ -998,6 +1159,32 @@ async fn run_vision_pipeline(
                         route: ActiveRegionRoute::VisionLlm,
                     });
                 }
+            }
+            Err(crate::translator::TranslateError::VisionUnsupported)
+                if !cancel.is_cancelled() && !anchor_blocks.is_empty() =>
+            {
+                post(RegionEvent::SetNotice {
+                    gen,
+                    notice: Some(
+                        tr(
+                            "当前模型不支持图片输入，已自动回退「本地 OCR + 文本模型」完成翻译。",
+                            &prefs.interface_language,
+                        )
+                        .to_string(),
+                    ),
+                });
+                translate_blocks_online(
+                    gen,
+                    img,
+                    anchor_blocks,
+                    canvas_size,
+                    prefs,
+                    dict,
+                    ledger,
+                    cancel,
+                    post,
+                )
+                .await;
             }
             Err(err) if !cancel.is_cancelled() => {
                 post(RegionEvent::Error {
@@ -1128,11 +1315,12 @@ fn offline_fallback_blocks(
         translated,
     );
     let notice = custom_notice.unwrap_or_else(|| {
-        tr(
-            "当前使用离线词典；开启在线服务可获得完整语境排版译文。",
-            &prefs.interface_language,
-        )
-        .to_string()
+        let key = if prefs.online_enabled {
+            "尚未配置在线 API Key，当前为离线词典回退。请在「设置 → 服务」填入 API Key 获得完整译文。"
+        } else {
+            "当前已关闭在线翻译（离线词典模式）；开启在线服务可获得完整语境排版译文。"
+        };
+        tr(key, &prefs.interface_language).to_string()
     });
     post(RegionEvent::ApplyReadyDoc {
         gen,

@@ -49,6 +49,7 @@ struct CachedResources {
 struct MonitorSurface {
     hwnd: HWND,
     bounds: Rect,
+    scale: f64,
     gpu: Option<CachedResources>,
     last_local_rect: Option<Rect>,
 }
@@ -105,9 +106,9 @@ impl RegionSelectionController {
         }
 
         // Capture each monitor snapshot BEFORE creating or showing overlay windows.
-        let captures: Vec<(Rect, Option<RgbaImage>)> = monitors
+        let captures: Vec<(Rect, f64, Option<RgbaImage>)> = monitors
             .iter()
-            .map(|m| (m.bounds, capture_rect(m.bounds)))
+            .map(|m| (m.bounds, m.scale.max(1.0), capture_rect(m.bounds)))
             .collect();
 
         {
@@ -137,7 +138,7 @@ impl RegionSelectionController {
             let _ = RegisterClassExW(&wc);
 
             let d2d = Rc::clone(&self.shared.borrow().d2d);
-            for (bounds, snapshot) in captures {
+            for (bounds, scale, snapshot) in captures {
                 let x = bounds.min_x().round() as i32;
                 let y = bounds.min_y().round() as i32;
                 let w = bounds.width.round().max(1.0) as i32;
@@ -158,12 +159,20 @@ impl RegionSelectionController {
                 ) else {
                     continue;
                 };
-                let gpu = create_gpu_resources(&d2d, hwnd, w as u32, h as u32, snapshot.as_ref());
+                let gpu = create_gpu_resources(
+                    &d2d,
+                    hwnd,
+                    w as u32,
+                    h as u32,
+                    scale,
+                    snapshot.as_ref(),
+                );
                 let raw = Rc::into_raw(Rc::clone(&self.shared)) as isize;
                 SetWindowLongPtrW(hwnd, GWLP_USERDATA, raw);
                 self.shared.borrow_mut().surfaces.push(MonitorSurface {
                     hwnd,
                     bounds,
+                    scale,
                     gpu,
                     last_local_rect: None,
                 });
@@ -211,6 +220,7 @@ unsafe fn create_gpu_resources(
     hwnd: HWND,
     width: u32,
     height: u32,
+    scale: f64,
     snapshot: Option<&RgbaImage>,
 ) -> Option<CachedResources> {
     let rt_props = D2D1_RENDER_TARGET_PROPERTIES {
@@ -278,7 +288,11 @@ unsafe fn create_gpu_resources(
         .CreateSolidColorBrush(&d2d_color(1.0, 1.0, 1.0, 0.22), None)
         .ok()?;
     let pill_fmt = d2d
-        .create_text_format("Microsoft YaHei UI", 12.0, DWRITE_FONT_WEIGHT_MEDIUM)
+        .create_text_format(
+            "Microsoft YaHei UI",
+            (12.0 * scale as f32).max(12.0),
+            DWRITE_FONT_WEIGHT_MEDIUM,
+        )
         .ok();
 
     Some(CachedResources {
@@ -449,15 +463,16 @@ unsafe fn paint_surface(shared: &Rc<RefCell<SelectionShared>>, hwnd: HWND) {
             );
         }
 
+        let sf = surf.scale as f32;
         target.DrawRectangle(
             &D2D_RECT_F {
-                left: l + 0.75,
-                top: t + 0.75,
-                right: (r - 0.75).max(l + 1.0),
-                bottom: (b - 0.75).max(t + 1.0),
+                left: l + 0.75 * sf,
+                top: t + 0.75 * sf,
+                right: (r - 0.75 * sf).max(l + 1.0),
+                bottom: (b - 0.75 * sf).max(t + 1.0),
             },
             &gpu.inner_brush,
-            1.0,
+            1.0 * sf,
             None,
         );
         target.DrawRectangle(
@@ -468,13 +483,13 @@ unsafe fn paint_surface(shared: &Rc<RefCell<SelectionShared>>, hwnd: HWND) {
                 bottom: b,
             },
             &gpu.accent_brush,
-            1.5,
+            1.5 * sf,
             None,
         );
 
-        let arm = 10.0_f32.min((r - l).min(b - t) * 0.3);
+        let arm = (10.0 * sf).min((r - l).min(b - t) * 0.3);
         if arm >= 3.0 {
-            let sw = 2.5;
+            let sw = 2.5 * sf;
             let draw_corner = |p1x: f32, p1y: f32, cx: f32, cy: f32, p2x: f32, p2y: f32| {
                 target.DrawLine(
                     D2D_POINT_2F { x: p1x, y: p1y },
@@ -498,11 +513,12 @@ unsafe fn paint_surface(shared: &Rc<RefCell<SelectionShared>>, hwnd: HWND) {
         }
 
         let dim_text = format!("{} × {}", lr.width.round() as i32, lr.height.round() as i32);
-        draw_pill(gpu, &dim_text, l, b + 8.0, fw, fh, false);
+        draw_pill(gpu, &dim_text, l, b + 8.0 * sf, fw, fh, false, sf);
     } else {
         target.FillRectangle(&full_rect, &gpu.scrim_brush);
         if idx == 0 && global_rect.is_none() {
-            draw_pill(gpu, &st.hint_label, fw * 0.5, fh * 0.5 - 60.0, fw, fh, true);
+            let sf = surf.scale as f32;
+            draw_pill(gpu, &st.hint_label, fw * 0.5, fh * 0.5 - 60.0 * sf, fw, fh, true, sf);
         }
     }
 
@@ -510,6 +526,7 @@ unsafe fn paint_surface(shared: &Rc<RefCell<SelectionShared>>, hwnd: HWND) {
     let _ = EndPaint(hwnd, &ps);
 }
 
+#[allow(clippy::too_many_arguments)]
 unsafe fn draw_pill(
     gpu: &CachedResources,
     text: &str,
@@ -518,23 +535,25 @@ unsafe fn draw_pill(
     bounds_w: f32,
     bounds_h: f32,
     centered: bool,
+    scale: f32,
 ) {
     let Some(ref fmt) = gpu.pill_fmt else {
         return;
     };
-    let text_w = (text.chars().count() as f32 * 9.5 + 10.0).clamp(48.0, 420.0);
-    let pill_w = (text_w + 14.0).min(bounds_w - 20.0);
-    let pill_h = 26.0_f32;
+    let sf = scale.max(1.0);
+    let text_w = (text.chars().count() as f32 * 9.5 * sf + 10.0 * sf).clamp(48.0 * sf, 420.0 * sf);
+    let pill_w = (text_w + 14.0 * sf).min(bounds_w - 20.0 * sf);
+    let pill_h = 26.0_f32 * sf;
 
     let x = if centered {
         anchor_x - pill_w * 0.5
     } else {
         anchor_x
     }
-    .clamp(10.0, (bounds_w - pill_w - 10.0).max(10.0));
+    .clamp(10.0 * sf, (bounds_w - pill_w - 10.0 * sf).max(10.0 * sf));
     let mut y = anchor_y;
-    if y + pill_h > bounds_h - 10.0 {
-        y = (anchor_y - pill_h - 22.0).max(10.0);
+    if y + pill_h > bounds_h - 10.0 * sf {
+        y = (anchor_y - pill_h - 22.0 * sf).max(10.0 * sf);
     }
 
     let rr = D2D1_ROUNDED_RECT {
@@ -544,22 +563,22 @@ unsafe fn draw_pill(
             right: x + pill_w,
             bottom: y + pill_h,
         },
-        radiusX: 7.0,
-        radiusY: 7.0,
+        radiusX: 7.0 * sf,
+        radiusY: 7.0 * sf,
     };
     gpu.target.FillRoundedRectangle(&rr, &gpu.pill_bg);
     gpu.target
-        .DrawRoundedRectangle(&rr, &gpu.pill_border, 0.75, None);
+        .DrawRoundedRectangle(&rr, &gpu.pill_border, 0.75 * sf, None);
 
     let wide: Vec<u16> = OsStr::new(text).encode_wide().collect();
     gpu.target.DrawText(
         &wide,
         fmt,
         &D2D_RECT_F {
-            left: x + 10.0,
-            top: y + 4.5,
-            right: x + pill_w - 6.0,
-            bottom: y + pill_h - 2.0,
+            left: x + 10.0 * sf,
+            top: y + 4.5 * sf,
+            right: x + pill_w - 6.0 * sf,
+            bottom: y + pill_h - 2.0 * sf,
         },
         &gpu.white_brush,
         D2D1_DRAW_TEXT_OPTIONS_CLIP,

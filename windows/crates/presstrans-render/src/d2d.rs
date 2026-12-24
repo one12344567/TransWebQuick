@@ -113,14 +113,19 @@ impl D2DResources {
     }
 
     pub fn create_dc_render_target(&self) -> Result<ID2D1DCRenderTarget, RenderError> {
+        self.create_dc_render_target_dpi(96.0)
+    }
+
+    pub fn create_dc_render_target_dpi(&self, dpi: f32) -> Result<ID2D1DCRenderTarget, RenderError> {
+        let dpi = dpi.max(48.0);
         let props = D2D1_RENDER_TARGET_PROPERTIES {
             r#type: D2D1_RENDER_TARGET_TYPE_DEFAULT,
             pixelFormat: D2D1_PIXEL_FORMAT {
                 format: DXGI_FORMAT_B8G8R8A8_UNORM,
                 alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
             },
-            dpiX: 96.0,
-            dpiY: 96.0,
+            dpiX: dpi,
+            dpiY: dpi,
             ..Default::default()
         };
         unsafe { Ok(self.d2d_factory.CreateDCRenderTarget(&props)?) }
@@ -135,6 +140,25 @@ impl D2DResources {
         y: i32,
         width: i32,
         height: i32,
+        alpha: u8,
+        draw: F,
+    ) -> Result<(), RenderError>
+    where
+        F: FnOnce(&ID2D1DCRenderTarget) -> Result<(), windows::core::Error>,
+    {
+        self.update_layered_d2d_dpi(hwnd, x, y, width, height, 96.0, alpha, draw)
+    }
+
+    /// Renders with Direct2D at an explicit DPI (96.0 = 100%) into a physical-pixel premultiplied BGRA DIB.
+    #[allow(clippy::too_many_arguments)]
+    pub fn update_layered_d2d_dpi<F>(
+        &self,
+        hwnd: HWND,
+        x: i32,
+        y: i32,
+        width: i32,
+        height: i32,
+        dpi: f32,
         alpha: u8,
         draw: F,
     ) -> Result<(), RenderError>
@@ -164,7 +188,7 @@ impl D2DResources {
             let old_obj = SelectObject(mem_dc, hbmp);
 
             let res = (|| -> Result<(), RenderError> {
-                let target = self.create_dc_render_target()?;
+                let target = self.create_dc_render_target_dpi(dpi)?;
                 let rc = RECT {
                     left: 0,
                     top: 0,
