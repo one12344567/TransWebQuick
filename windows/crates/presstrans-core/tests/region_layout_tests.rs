@@ -875,3 +875,17 @@ fn labeled_wide_prose_and_dbnet_overlap_merge_without_breaking_tables() {
     assert_eq!(narrow[1].lines, 2);
     assert_eq!(narrow[2].lines, 1);
 }
+
+#[test]
+fn staggered_columns_keep_their_order_when_ocr_results_arrive_reversed() {
+    let mut lines = vec![
+        RawLine::new(NormalizedBox::new(730, 40, 180, 40), "Right"),
+        RawLine::new(NormalizedBox::new(370, 55, 180, 40), "Middle"),
+        RawLine::new(NormalizedBox::new(20, 70, 180, 40), "Left"),
+    ];
+    for _ in 0..3 {
+        let blocks = RegionBlockMerger::merge(&lines, None, None, None);
+        assert_eq!(blocks.iter().map(|b| b.source.as_str()).collect::<Vec<_>>(), ["Middle", "Right", "Left"]);
+        lines.rotate_left(1);
+    }
+}

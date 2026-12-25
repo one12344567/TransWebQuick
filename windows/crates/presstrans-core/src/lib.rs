@@ -1,6 +1,7 @@
 //! Pure cross-platform core library for PressTrans (1:1 port of `PressTransCore`).
 //! Zero Win32, COM, or UI dependencies.
 
+pub mod favorites;
 pub mod geometry;
 pub mod lookup;
 pub mod region;

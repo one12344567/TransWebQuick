@@ -217,6 +217,10 @@ pub fn repair_app_data_permissions() {
         "usage.sqlite-journal",
         "usage.sqlite-wal",
         "usage.sqlite-shm",
+        "favorites.sqlite",
+        "favorites.sqlite-journal",
+        "favorites.sqlite-wal",
+        "favorites.sqlite-shm",
     ] {
         let p = dir.join(name);
         if p.exists() {

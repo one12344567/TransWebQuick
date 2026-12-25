@@ -671,14 +671,7 @@ impl RegionBlockMerger {
         }
 
         let mut initial_sorted = cleaned;
-        initial_sorted.sort_by(|a, b| {
-            let min_h = a.box_rect.h.min(b.box_rect.h);
-            if (a.box_rect.y - b.box_rect.y).abs() > min_h / 2 {
-                a.box_rect.y.cmp(&b.box_rect.y)
-            } else {
-                a.box_rect.x.cmp(&b.box_rect.x)
-            }
-        });
+        Self::reading_order(&mut initial_sorted, |line| line.box_rect, i32::MAX);
         let sorted = Self::stitch_inline_fragments(initial_sorted);
 
         let mut has_row_companion = HashSet::new();
@@ -733,13 +726,7 @@ impl RegionBlockMerger {
         }
 
         let mut ordered = clusters;
-        ordered.sort_by(|a, b| {
-            if (a.box_rect.y - b.box_rect.y).abs() > 24 {
-                a.box_rect.y.cmp(&b.box_rect.y)
-            } else {
-                a.box_rect.x.cmp(&b.box_rect.x)
-            }
-        });
+        Self::reading_order(&mut ordered, |cluster| cluster.box_rect, 24);
 
         let mut heights: Vec<i32> = ordered
             .iter()
@@ -1359,6 +1346,28 @@ impl RegionBlockMerger {
             }
         }
         best_index
+    }
+
+    // Pairwise row tolerances are non-transitive and can panic in slice::sort_by.
+    fn reading_order<T>(items: &mut [T], bounds: impl Fn(&T) -> NormalizedBox, max_drift: i32) {
+        items.sort_by_key(|item| {
+            let b = bounds(item);
+            (b.y, b.x, b.h, b.w)
+        });
+        let mut start = 0;
+        while start < items.len() {
+            let anchor = bounds(&items[start]);
+            let mut end = start + 1;
+            while end < items.len() {
+                let next = bounds(&items[end]);
+                if next.y.saturating_sub(anchor.y) > max_drift.min(anchor.h.min(next.h) / 2) {
+                    break;
+                }
+                end += 1;
+            }
+            items[start..end].sort_by_key(|item| bounds(item).x);
+            start = end;
+        }
     }
 
     fn stitch_inline_fragments(sorted: Vec<RawLine>) -> Vec<RawLine> {
@@ -2488,13 +2497,17 @@ impl RegionLayoutSolver {
         canvas_size: Size,
     ) -> Vec<SolvedBlock> {
         let mut order: Vec<usize> = (0..blocks.len()).collect();
-        order.sort_by(|&a, &b| {
-            if (base_frames[a].min_y() - base_frames[b].min_y()).abs() > 2.0 {
-                base_frames[a].min_y().total_cmp(&base_frames[b].min_y())
-            } else {
-                base_frames[a].min_x().total_cmp(&base_frames[b].min_x())
+        order.sort_by(|&a, &b| base_frames[a].min_y().total_cmp(&base_frames[b].min_y()));
+        let mut start = 0;
+        while start < order.len() {
+            let y = base_frames[order[start]].min_y();
+            let mut end = start + 1;
+            while end < order.len() && base_frames[order[end]].min_y() - y <= 2.0 {
+                end += 1;
             }
-        });
+            order[start..end].sort_by(|&a, &b| base_frames[a].min_x().total_cmp(&base_frames[b].min_x()));
+            start = end;
+        }
         let full_erase = Rect::new(0.0, 0.0, canvas_size.width, canvas_size.height);
 
         #[derive(Clone)]

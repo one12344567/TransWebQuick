@@ -55,7 +55,7 @@ use super::d2d::{d2d_color, d2d_measuring_mode, D2DResources};
 const WM_MOUSELEAVE: u32 = 0x02A3;
 const TOOLBAR_HEIGHT: f64 = 36.0;
 const TOOLBAR_GAP: f64 = 6.0;
-const TOOLBAR_MIN_WIDTH: f64 = 410.0;
+const TOOLBAR_MIN_WIDTH: f64 = 446.0;
 const SHADOW_PAD: f64 = 6.0;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -95,6 +95,7 @@ pub enum RegionOverlayAction {
     SnapBack,
     CopyAll,
     CopyText(String),
+    ToggleFavorite,
     CopyProtocolJson,
     CopyBlock(Box<LayoutTextBlock>),
     RetryTextLlm,
@@ -119,6 +120,7 @@ pub struct RegionOverlayState {
     pub hovered_block_id: Option<String>,
     pub copied_block_id: Option<String>,
     pub copied_all: bool,
+    pub favorite: Option<bool>,
     pub status_notice: Option<String>,
     pub online_configured: bool,
     pub dark_mode: bool,
@@ -149,6 +151,7 @@ impl Default for RegionOverlayState {
             hovered_block_id: None,
             copied_block_id: None,
             copied_all: false,
+            favorite: None,
             status_notice: None,
             online_configured: false,
             dark_mode: false,
@@ -555,6 +558,7 @@ enum ToolbarBtnId {
     RetryText,
     OpenSettings,
     CopyAll,
+    ToggleFavorite,
     Close,
     LoadDemo,
 }
@@ -1716,6 +1720,14 @@ impl OverlayInner {
                         if has_selected_text { 58.0 } else { 46.0 },
                     ),
                 ];
+                if state.phase == RegionPhase::Ready && !state.document.blocks.is_empty() {
+                    let label = match state.favorite {
+                        Some(true) => "★",
+                        Some(false) => "☆",
+                        None => "!",
+                    };
+                    v.push((ToolbarBtnId::ToggleFavorite, label, state.favorite == Some(true), 28.0));
+                }
                 if state.online_configured {
                     v.push((
                         ToolbarBtnId::RetryText,
@@ -1849,6 +1861,11 @@ impl OverlayInner {
                             "复制全部译文"
                         }
                     }
+                    ToolbarBtnId::ToggleFavorite => match state.favorite {
+                        Some(true) => if en { "Remove bookmark" } else { "取消收藏" },
+                        Some(false) => if en { "Save to Favorites" } else { "收藏译文到收藏夹" },
+                        None => if en { "Retry saving bookmark" } else { "重试收藏" },
+                    },
                     ToolbarBtnId::SnapBack => if en { "Snap to origin" } else { "回到原选区位置" },
                     ToolbarBtnId::Close => if en { "Close (Esc)" } else { "关闭 (Esc)" },
                     ToolbarBtnId::LoadDemo => if en { "Open layout demo" } else { "查看模拟排版演示" },
@@ -2779,6 +2796,7 @@ unsafe extern "system" fn overlay_wnd_proc(
                         ToolbarBtnId::Reselect => RegionOverlayAction::Reselect,
                         ToolbarBtnId::RetryText => RegionOverlayAction::RetryTextLlm,
                         ToolbarBtnId::OpenSettings => RegionOverlayAction::OpenSettings,
+                        ToolbarBtnId::ToggleFavorite => RegionOverlayAction::ToggleFavorite,
                         ToolbarBtnId::CopyAll => {
                             if let Some(sel) = selected_text {
                                 RegionOverlayAction::CopyText(sel)
@@ -2876,6 +2894,7 @@ unsafe extern "system" fn overlay_wnd_proc(
                 surface_in_place,
                 show_orig,
                 online_cfg,
+                favorite_state,
                 selected_text,
                 block_under_cursor,
                 has_selectable,
@@ -2899,6 +2918,8 @@ unsafe extern "system" fn overlay_wnd_proc(
                     st.state.surface_mode == RegionSurfaceMode::InPlace,
                     st.state.show_original,
                     st.state.online_configured,
+                    (st.state.phase == RegionPhase::Ready && !st.state.document.blocks.is_empty())
+                        .then_some(st.state.favorite),
                     st.selected_text(),
                     block,
                     !st.selectable_blocks.is_empty(),
@@ -2973,6 +2994,17 @@ unsafe extern "system" fn overlay_wnd_proc(
                 );
             }
             append_item(11, if en { "Open Settings…" } else { "打开设置…" });
+            if let Some(fav) = favorite_state {
+                let label = match (en, fav) {
+                    (true, Some(true)) => "Remove Bookmark",
+                    (false, Some(true)) => "取消收藏",
+                    (true, Some(false)) => "Save to Favorites",
+                    (false, Some(false)) => "收藏此译文",
+                    (true, None) => "Retry Bookmark",
+                    (false, None) => "重试收藏",
+                };
+                append_item(12, label);
+            }
 
             let mut cur = POINT::default();
             let _ = GetCursorPos(&mut cur);
@@ -3059,6 +3091,11 @@ unsafe extern "system" fn overlay_wnd_proc(
                 11 => {
                     if let Some(cb) = _keep.borrow_mut().on_action.as_mut() {
                         cb(RegionOverlayAction::OpenSettings);
+                    }
+                }
+                12 => {
+                    if let Some(cb) = _keep.borrow_mut().on_action.as_mut() {
+                        cb(RegionOverlayAction::ToggleFavorite);
                     }
                 }
                 _ => {}

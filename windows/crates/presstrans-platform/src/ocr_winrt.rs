@@ -24,9 +24,9 @@ pub fn recognize_word_at_point(
     }
 
     unsafe {
-        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let initialized = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
         let res = recognize_inner(image, region, point);
-        CoUninitialize();
+        if initialized { CoUninitialize(); }
         res
     }
 }
@@ -71,6 +71,8 @@ fn recognize_inner(
         (point.y - region.min_y()) * scale_y,
     );
 
+    let mut best = None;
+    let mut best_distance = f64::INFINITY;
     for line_idx in 0..lines.Size().ok()? {
         let line = lines.GetAt(line_idx).ok()?;
         let line_text = line.Text().ok()?.to_string();
@@ -84,7 +86,7 @@ fn recognize_inner(
                 (rect.Width as f64) / scale,
                 (rect.Height as f64) / scale,
             );
-            if img_rect.inset_by(-6.0, -6.0).contains_point(img_pt) {
+            if !img_rect.is_empty() && img_rect.inset_by(-1.0, -1.0).contains_point(img_pt) {
                 let text = word.Text().ok()?.to_string();
                 if text.trim().is_empty() {
                     continue;
@@ -95,10 +97,16 @@ fn recognize_inner(
                     img_rect.width / scale_x,
                     img_rect.height / scale_y,
                 );
-                return Some((text, line_text, screen_rect));
+                let penalty = if img_rect.contains_point(img_pt) { 0.0 } else { 2.0 };
+                let distance = penalty + (img_pt.y - img_rect.mid_y()).abs() / img_rect.height
+                    + (img_pt.x - img_rect.mid_x()).abs() / img_rect.width;
+                if distance < best_distance {
+                    best_distance = distance;
+                    best = Some((text, line_text.clone(), screen_rect));
+                }
             }
         }
     }
 
-    None
+    best
 }

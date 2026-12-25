@@ -400,8 +400,8 @@ pub fn extract_paddle_lines(image: &RgbaImage, canvas_size: Size) -> Option<Vec<
 
         let ux = (min_x / img_w).clamp(0.0, 1.0);
         let uy_top = (min_y / img_h).clamp(0.0, 1.0);
-        let uw = ((max_x - min_x) / img_w).clamp(0.001, 1.0 - ux);
-        let uh = ((max_y - min_y) / img_h).clamp(0.001, 1.0 - uy_top);
+        let uw = ((max_x - min_x) / img_w).min(1.0 - ux);
+        let uh = ((max_y - min_y) / img_h).min(1.0 - uy_top);
 
         let top_left_unit = Rect::new(ux, uy_top, uw, uh);
         let vision_bottom_left = Rect::new(ux, (1.0 - uy_top - uh).clamp(0.0, 1.0), uw, uh);
@@ -487,119 +487,7 @@ pub fn extract_paddle_lines(image: &RgbaImage, canvas_size: Size) -> Option<Vec<
     Some(out)
 }
 
-fn char_display_weight(c: char) -> f64 {
-    let cp = c as u32;
-    if (0x2E80..=0x9FFF).contains(&cp)
-        || (0x3040..=0x30FF).contains(&cp)
-        || (0xAC00..=0xD7AF).contains(&cp)
-    {
-        1.8
-    } else if matches!(
-        c,
-        'i' | 'l' | 't' | 'f' | 'r' | 'I' | '.' | ',' | ':' | ';' | '\'' | '!' | '|'
-    ) {
-        0.55
-    } else if c.is_ascii_uppercase() || matches!(c, 'm' | 'w' | 'M' | 'W') {
-        1.2
-    } else if c.is_whitespace() {
-        0.55
-    } else {
-        1.0
-    }
-}
-
-fn pick_word_at_ratio(line_text: &str, rel_x: f64) -> Option<(String, f64, f64)> {
-    #[derive(Clone)]
-    struct Span {
-        text: String,
-        start_w: f64,
-        end_w: f64,
-        is_token: bool,
-    }
-
-    let mut spans: Vec<Span> = Vec::new();
-    let mut cur_w = 0.0_f64;
-    let mut ascii_buf = String::new();
-    let mut ascii_start = 0.0_f64;
-
-    let flush_ascii = |buf: &mut String, start_w: f64, end_w: f64, spans: &mut Vec<Span>| {
-        if !buf.is_empty() {
-            spans.push(Span {
-                text: std::mem::take(buf),
-                start_w,
-                end_w,
-                is_token: true,
-            });
-        }
-    };
-
-    for ch in line_text.chars() {
-        let w = char_display_weight(ch);
-        let cp = ch as u32;
-        let is_cjk = (0x2E80..=0x9FFF).contains(&cp)
-            || (0x3040..=0x30FF).contains(&cp)
-            || (0xAC00..=0xD7AF).contains(&cp);
-        let is_word_ascii = ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '\'' | '’');
-
-        if is_word_ascii {
-            if ascii_buf.is_empty() {
-                ascii_start = cur_w;
-            }
-            ascii_buf.push(ch);
-        } else {
-            flush_ascii(&mut ascii_buf, ascii_start, cur_w, &mut spans);
-            if is_cjk {
-                spans.push(Span {
-                    text: ch.to_string(),
-                    start_w: cur_w,
-                    end_w: cur_w + w,
-                    is_token: true,
-                });
-            } else {
-                spans.push(Span {
-                    text: ch.to_string(),
-                    start_w: cur_w,
-                    end_w: cur_w + w,
-                    is_token: false,
-                });
-            }
-        }
-        cur_w += w;
-    }
-    flush_ascii(&mut ascii_buf, ascii_start, cur_w, &mut spans);
-
-    let total_w = cur_w.max(0.1);
-    let target_w = rel_x.clamp(0.0, 0.9999) * total_w;
-
-    let tokens: Vec<Span> = spans.into_iter().filter(|s| s.is_token).collect();
-    if tokens.is_empty() {
-        return None;
-    }
-
-    if let Some(hit) = tokens
-        .iter()
-        .find(|s| target_w >= s.start_w - 0.6 && target_w <= s.end_w + 0.6)
-    {
-        return Some((
-            hit.text.clone(),
-            (hit.start_w / total_w).clamp(0.0, 1.0),
-            (hit.end_w / total_w).clamp(0.0, 1.0),
-        ));
-    }
-
-    let nearest = tokens
-        .iter()
-        .min_by(|a, b| {
-            let da = ((a.start_w + a.end_w) * 0.5 - target_w).abs();
-            let db = ((b.start_w + b.end_w) * 0.5 - target_w).abs();
-            da.total_cmp(&db)
-        })?;
-    Some((
-        nearest.text.clone(),
-        (nearest.start_w / total_w).clamp(0.0, 1.0),
-        (nearest.end_w / total_w).clamp(0.0, 1.0),
-    ))
-}
+use presstrans_core::lookup::ocr_target::pick_word_at_ratio;
 
 /// Uses PP-OCRv5 to recognize the word and surrounding line under `point` inside `region`.
 /// Returns `None` if PP-OCRv5 models are unavailable or no text was detected.
@@ -641,6 +529,8 @@ pub fn recognize_word_at_point_paddle(
     );
     let pad_f = pad as f64;
 
+    let mut best = None;
+    let mut best_score = f64::NEG_INFINITY;
     for block in blocks {
         let trimmed = block.text.trim();
         if trimmed.is_empty()
@@ -665,21 +555,25 @@ pub fn recognize_word_at_point_paddle(
         }
 
         let box_rect = Rect::new(min_x, min_y, max_x - min_x, max_y - min_y);
-        if box_rect.inset_by(-6.0, -6.0).contains_point(img_pt) {
+        if box_rect.contains_point(img_pt) {
             let rel_x = ((img_pt.x - min_x) / (max_x - min_x).max(1.0)).clamp(0.0, 0.9999);
             if let Some((word, u0, u1)) = pick_word_at_ratio(trimmed, rel_x) {
                 let wx = min_x + u0 * (max_x - min_x);
-                let ww = ((u1 - u0) * (max_x - min_x)).max(6.0);
+                let ww = (u1 - u0) * (max_x - min_x);
                 let screen_rect = Rect::new(
                     region.min_x() + wx / scale_x,
                     region.min_y() + min_y / scale_y,
                     ww / scale_x,
                     (max_y - min_y) / scale_y,
                 );
-                return Some((word, trimmed.to_string(), screen_rect));
+                let score = block.text_score as f64 - (img_pt.y - box_rect.mid_y()).abs() / box_rect.height;
+                if score > best_score {
+                    best_score = score;
+                    best = Some((word, trimmed.to_string(), screen_rect));
+                }
             }
         }
     }
 
-    None
+    best
 }

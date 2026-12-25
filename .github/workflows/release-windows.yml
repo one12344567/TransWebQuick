@@ -2,6 +2,7 @@ name: Release Windows
 
 on:
   push:
+    branches: [feat/windows-rust]
     tags:
       - "v*"
   workflow_dispatch:
@@ -60,8 +61,17 @@ jobs:
           if (Test-Path "windows/assets/ocr/ch_PP-OCRv5_mobile_det.onnx") {
             $env:PRESSTRANS_OCR_DIR = (Resolve-Path "windows/assets/ocr").Path
           }
-          cargo test --workspace --manifest-path windows/Cargo.toml
-          cargo clippy --workspace --all-targets --manifest-path windows/Cargo.toml -- -D warnings
+          function Invoke-CargoCheck([string[]]$CargoArgs) {
+            & cargo @CargoArgs 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/cargo.log"
+            if ($LASTEXITCODE -ne 0) {
+              Get-Content "$env:RUNNER_TEMP/cargo.log" -Tail 70 |
+                Where-Object { $_ -match 'error|failed|panicked|\.rs:|assertion|left:|right:' } |
+                ForEach-Object { Write-Host "::error::$($_)" }
+              exit 1
+            }
+          }
+          Invoke-CargoCheck -CargoArgs @("test","--locked","--workspace","--manifest-path","windows/Cargo.toml","--message-format=short")
+          Invoke-CargoCheck -CargoArgs @("clippy","--locked","--workspace","--all-targets","--manifest-path","windows/Cargo.toml","--message-format=short","--","-D","warnings")
 
       - name: Package portable ZIP and Inno Setup installer
         shell: pwsh

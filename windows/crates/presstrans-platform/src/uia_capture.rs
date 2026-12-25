@@ -66,7 +66,7 @@ impl UiaCaptureService {
         std::thread::Builder::new()
             .name("presstrans-uia-mta".into())
             .spawn(move || unsafe {
-                let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+                let initialized = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
                 let automation: Option<IUIAutomation> =
                     CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok();
                 while let Ok(req) = rx.recv() {
@@ -86,7 +86,7 @@ impl UiaCaptureService {
                     }
                 }
                 drop(automation);
-                CoUninitialize();
+                if initialized { CoUninitialize(); }
             })
             .expect("spawn UIA MTA thread");
         Self { tx }
@@ -212,13 +212,9 @@ unsafe fn try_text_pattern(
                         let rects = range_bounding_rects(&range);
                         let lines = HighlightGeometry::lines(&rects);
                         let anchor = union_rects(&lines);
-                        let point_hits = match (point, anchor) {
-                            (Some(pt), Some(box_rect)) => {
-                                box_rect.inset_by(-2.0, -2.0).contains_point(pt)
-                            }
-                            (Some(_), None) => false,
-                            (None, _) => true,
-                        };
+                        let point_hits = point.is_none_or(|pt| {
+                            lines.iter().any(|line| line.inset_by(-1.0, -1.0).contains_point(pt))
+                        });
                         if point_hits {
                             let surrounding = extract_surrounding(&range);
                             if let Some(context) =

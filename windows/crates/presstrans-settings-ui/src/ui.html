@@ -175,6 +175,7 @@ textarea { width: 100%; height: 136px; resize: vertical; padding: 10px; border-r
     <button class="nav-btn" data-tab="general" id="nav-general"></button>
     <button class="nav-btn" data-tab="translation" id="nav-translation"></button>
     <button class="nav-btn" data-tab="appearance" id="nav-appearance"></button>
+    <button class="nav-btn" data-tab="favorites" id="nav-favorites"></button>
     <button class="nav-btn" data-tab="usage" id="nav-usage"></button>
     <div class="sidebar-spacer"></div>
     <div class="sidebar-foot" id="sidebar-foot"></div>
@@ -187,7 +188,8 @@ textarea { width: 100%; height: 136px; resize: vertical; padding: 10px; border-r
         <button class="paper-tab" data-tab="general" id="ptab-general"></button>
         <button class="paper-tab" data-tab="translation" id="ptab-translation"></button>
         <button class="paper-tab" data-tab="appearance" id="ptab-appearance"></button>
-        <button class="paper-tab" data-tab="usage" id="ptab-usage"></button>
+        <button class="paper-tab" data-tab="favorites" id="ptab-favorites"></button>
+    <button class="paper-tab" data-tab="usage" id="ptab-usage"></button>
       </div>
       <div id="top-badge"></div>
     </header>
@@ -344,6 +346,8 @@ function syncDraftFromPrefs() {
 function switchTab(tab, focusKey) {
   S.tab = tab;
   render();
+  if (tab === "favorites") send({ type: "load_favorites" });
+  else S.favorites = [];
   if (tab === "usage") loadUsage(S.usage_offset);
   if (focusKey) {
     setTimeout(() => {
@@ -524,6 +528,7 @@ function render() {
     general: L("快捷键与通用","General"),
     translation: L("语言","Language"),
     appearance: L("外观","Appearance"),
+    favorites: L("收藏夹","Favorites"),
     usage: L("用量","Usage")
   };
   const dotClass = !S.prefs.online_enabled ? "off" : S.configured ? "ok" : "warn";
@@ -531,7 +536,7 @@ function render() {
   shell.className = S.prefs.settings_style === "paper" ? "shell paper" : "shell";
   document.getElementById("page-title").textContent = tabs[S.tab];
   document.getElementById("top-badge").innerHTML = statusBadgeHTML();
-  document.getElementById("sidebar-foot").textContent = L("PressTrans v3.2.0 · 关闭窗口后仍在系统托盘运行", "PressTrans v3.2.0 · Runs in tray after closing");
+  document.getElementById("sidebar-foot").textContent = L("PressTrans v3.3.0 · 关闭窗口后仍在系统托盘运行", "PressTrans v3.3.0 · Runs in tray after closing");
 
   for (const k of Object.keys(tabs)) {
     const nb = document.getElementById("nav-" + k);
@@ -814,6 +819,8 @@ function render() {
           <button class="btn" onclick="send({type:'preview_popup'})">${L("在屏幕预览实际浮窗","Show Live Popover")}</button>
         </div>
       </div>`;
+  } else if (S.tab === "favorites") {
+    renderFavorites(c);
   } else if (S.tab === "usage") {
     const u = S.usage;
     const totalPages = Math.max(1, Math.ceil((u.count || 0) / 50));
@@ -859,12 +866,114 @@ function render() {
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;">${rowsHtml}</div>
       <div class="footer-row">
-        <span>${L("仅存用量，不保存查询正文。","Only token counters are saved; query text is never stored.")}</span>
+        <span>${L("用量记录不含查询正文。","Usage records contain only token counters and request metadata.")}</span>
         <span>${((u.bytes||0)/1024).toFixed(1)} KB</span>
       </div>`;
   }
 
   if (scrollPane) scrollPane.scrollTop = prevScroll;
+}
+
+window.__PT_FAVORITES__ = entries => {
+  if (S.tab !== "favorites") return;
+  S.favorites = entries;
+  updateFavoriteList();
+};
+
+function renderFavorites(c) {
+  c.innerHTML = '<div class="row"><input type="text" id="find-saved" style="flex:1;min-width:60px">' +
+    '<select id="period" style="width:auto"></select>' +
+    '<button class="btn" id="csv">CSV ↓</button><button class="btn" id="anki">Anki ↓</button></div>' +
+    '<div class="row"><span id="saved-count"></span><label><input type="checkbox" id="review"> ' +
+    L("隐藏释义","Hide answers") + '</label></div><div id="saved-list"></div>';
+  const search = document.getElementById("find-saved");
+  search.placeholder = L("搜索原文或释义","Search text or meaning");
+  search.oninput = updateFavoriteList;
+  const period = document.getElementById("period");
+  for (const n of [0, 1, 7, 30]) {
+    const label = !n ? L("全部时间","All time") : n === 1 ? L("今天","Today") : L("最近 "+n+" 天","Last "+n+" days");
+    period.add(new Option(label, n));
+  }
+  period.onchange = updateFavoriteList;
+  document.getElementById("review").onchange = updateFavoriteList;
+  updateFavoriteList();
+}
+
+function updateFavoriteList() {
+  const query = document.getElementById("find-saved").value.trim().toLowerCase();
+  const hide = document.getElementById("review").checked;
+  const days = Number(document.getElementById("period").value);
+  const start = new Date();
+  start.setHours(0,0,0,0);
+  start.setDate(start.getDate() - days + 1);
+  const items = (S.favorites || []).filter(item =>
+    (!days || item.saved*1000 >= start.getTime()) &&
+    [item.original,item.example,item.answer].some(field => field.toLowerCase().includes(query)));
+  const list = document.getElementById("saved-list");
+  list.replaceChildren();
+  document.getElementById("saved-count").textContent = S.favorites === null
+    ? L("无法读取或修改收藏","Cannot read or change favorites")
+    : items.length + L(" 条收藏"," saved");
+  for (const format of ["csv","anki"]) {
+    const button = document.getElementById(format);
+    button.disabled = !items.length;
+    button.onclick = () => exportFavorites(items, format);
+  }
+  if (!items.length) list.textContent = query || days ? L("没有匹配项","No matches") :
+    L("在查词浮窗点按书签，保存单词、短语或整句。","Click the lookup bookmark to save a word, phrase or sentence.");
+  for (const item of items) {
+    const row = document.createElement("article");
+    row.className = "usage-item";
+    row.style.cssText = "margin-bottom:10px;overflow-wrap:anywhere;user-select:text;white-space:pre-wrap";
+    const head = document.createElement("div");
+    head.className = "row";
+    const title = document.createElement("strong");
+    title.textContent = item.original;
+    const date = document.createElement("small");
+    date.textContent = new Date(item.saved*1000).toLocaleDateString();
+    const remove = document.createElement("button");
+    remove.className = "btn";
+    remove.textContent = L("移除","Remove");
+    remove.onclick = () => {
+      if (confirm(L("移除这条收藏？","Remove this favorite?"))) send({type:"remove_favorite", id:item.id});
+    };
+    head.append(title,date,remove);
+    row.append(head);
+    if (item.example) {
+      const example = document.createElement("span");
+      example.className = "note";
+      example.textContent = item.example;
+      row.append(example);
+    }
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    const [meaning,...rest] = item.answer.split(/\r?\n\r?\n/);
+    summary.textContent = hide ? L("查看释义","Reveal answer") : meaning || L("仅保存原文","Original only");
+    summary.style.cursor = "pointer";
+    details.append(summary, document.createTextNode(hide ? item.answer || L("仅保存原文","Original only") : rest.join("\n\n")));
+    row.append(!hide && !rest.length ? document.createTextNode(summary.textContent) : details);
+    list.append(row);
+  }
+}
+
+function exportFavorites(items, format) {
+  const quote = s => '"' + s.replace(/^\s*[=+@-]/, m => "'" + m).replaceAll('"','""') + '"';
+  const html = s => s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
+    .replaceAll('"',"&quot;").replaceAll("\t"," ").replace(/\r\n?|\n/g,"<br>");
+  const csv = format === "csv";
+  let text = csv ? "\uFEFFOriginal,Meaning,Explanation,Example,Saved\r\n" : "#separator:tab\n#html:true\n";
+  for (const item of items) {
+    const [meaning,...rest] = item.answer.split(/\r?\n\r?\n/);
+    if (csv) text += [item.original,meaning,rest.join("\n\n"),item.example,new Date(item.saved*1000).toISOString()].map(quote).join(",") + "\r\n";
+    else text += html(item.original) + (item.example ? "<br><br><small>"+html(item.example)+"</small>" : "") + "\t" + html(item.answer) + "\n";
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type:"text/plain;charset=utf-8"}));
+  a.download = "PressTrans-" + new Date().toISOString().slice(0,10) + (csv ? ".csv" : ".tsv");
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 
 function loadUsage(offset) {

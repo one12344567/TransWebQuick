@@ -161,6 +161,7 @@ pub struct LookupViewModel {
     pub dictionary_expanded: bool,
     pub usage_summary: Option<String>,
     pub online_available: bool,
+    pub saved: bool,
 }
 
 impl LookupViewModel {
@@ -195,6 +196,7 @@ pub enum LookupAction {
     ToggleDetails,
     ToggleDictionary,
     ToggleContext,
+    ToggleFavorite,
     CopyMeaning,
     CopyOriginal,
     CopyFullAnswer,
@@ -209,6 +211,7 @@ enum HitId {
     Explain,
     More,
     Copy,
+    Favorite,
     ToggleDictionary,
     ToggleContext,
 }
@@ -887,9 +890,25 @@ impl PanelInner {
             }
             draw_copy_glyph(target, copy_rect, if model.complete { &sec_brush } else { &tert_brush });
 
+            if !model.preview && !model.selection.is_empty() {
+                let rect = Rect::new(copy_rect.min_x() - 40.0, toolbar_top, 36.0, 36.0);
+                new_hits.push(HitZone { id: HitId::Favorite, rect });
+                draw_button_bg(target, rect, HitId::Favorite, hovered, pressed, &hov_brush, &prs_brush);
+                let x = rect.mid_x() as f32;
+                let y = rect.mid_y() as f32;
+                let ink = if model.saved { &pri_brush } else { &sec_brush };
+                let points: [(f32, f32); 6] = [(-5.,-7.), (5.,-7.), (5.,7.), (0.,3.), (-5.,7.), (-5.,-7.)];
+                for edge in points.windows(2) {
+                    let pos = |(dx,dy)| D2D1_POINT_2F { x: x + dx, y: y + dy };
+                    target.DrawLine(pos(edge[0]), pos(edge[1]), ink, 1.5, None);
+                }
+                if model.saved {
+                    target.FillRectangle(&D2D1_RECT_F { left: x-5., top: y-7., right: x+5., bottom: y+3. }, ink);
+                }
+            }
             let show_more = model.expanded || (!model.message.is_empty() && model.answer.is_empty());
             if show_more {
-                let more_rect = Rect::new(copy_rect.min_x() - 40.0, toolbar_top, 36.0, 36.0);
+                let more_rect = Rect::new(copy_rect.min_x() - 80.0, toolbar_top, 36.0, 36.0);
                 new_hits.push(HitZone {
                     id: HitId::More,
                     rect: more_rect,
@@ -1129,10 +1148,10 @@ impl PanelInner {
             .map(|hz| hz.id)
     }
 
-    fn show_more_menu(&mut self) {
+    fn show_more_menu(hwnd: HWND, model: &LookupViewModel) -> Option<LookupAction> {
         unsafe {
             let Ok(menu) = CreatePopupMenu() else {
-                return;
+                return None;
             };
             let append = |id: u32, text: &str, enabled: bool| {
                 let mut wide: Vec<u16> = OsStr::new(text).encode_wide().collect();
@@ -1145,45 +1164,42 @@ impl PanelInner {
                 let _ = AppendMenuW(menu, flags, id as usize, PCWSTR(wide.as_ptr()));
             };
 
-            if !self.model.selection.is_empty() {
+            if !model.selection.is_empty() {
                 append(MENU_COPY_ORIGINAL, "复制原文", true);
             }
-            if !self.model.answer.is_empty() {
+            if !model.answer.is_empty() {
                 append(MENU_COPY_FULL, "复制完整释义", true);
             }
-            if !self.model.context.is_empty() {
+            if !model.context.is_empty() {
                 append(MENU_COPY_CONTEXT, "复制上下文", true);
             }
-            if !self.model.preview && self.model.online_available {
+            if !model.preview && model.online_available {
                 let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
-                append(MENU_EXPLAIN_FURTHER, "进一步解释", !self.model.loading);
-                append(MENU_RETRY_ONLINE, "重试在线", !self.model.loading);
+                append(MENU_EXPLAIN_FURTHER, "进一步解释", !model.loading);
+                append(MENU_RETRY_ONLINE, "重试在线", !model.loading);
             }
 
             let mut pt = POINT::default();
             let _ = GetCursorPos(&mut pt);
-            let _ = SetForegroundWindow(self.hwnd);
+            let _ = SetForegroundWindow(hwnd);
             let cmd = TrackPopupMenu(
                 menu,
                 TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD,
                 pt.x,
                 pt.y,
                 0,
-                self.hwnd,
+                hwnd,
                 None,
             );
             let _ = DestroyMenu(menu);
 
-            let action = match cmd.0 as u32 {
+            match cmd.0 as u32 {
                 MENU_COPY_ORIGINAL => Some(LookupAction::CopyOriginal),
                 MENU_COPY_FULL => Some(LookupAction::CopyFullAnswer),
                 MENU_COPY_CONTEXT => Some(LookupAction::CopyContext),
                 MENU_EXPLAIN_FURTHER => Some(LookupAction::ExplainFurther),
                 MENU_RETRY_ONLINE => Some(LookupAction::RetryOnline),
                 _ => None,
-            };
-            if let (Some(action), Some(cb)) = (action, self.on_action.as_mut()) {
-                cb(action);
             }
         }
     }
@@ -1554,11 +1570,18 @@ unsafe extern "system" fn panel_wnd_proc(
 
             if let Some(id) = action_or_menu {
                 if id == HitId::More {
-                    inner_rc.borrow_mut().show_more_menu();
+                    // TrackPopupMenu pumps window messages. Release the RefCell before entering it.
+                    let model = inner_rc.borrow().model.clone();
+                    if let Some(action) = PanelInner::show_more_menu(hwnd, &model) {
+                        if let Some(cb) = inner_rc.borrow_mut().on_action.as_mut() {
+                            cb(action);
+                        }
+                    }
                 } else {
                     let action = match id {
                         HitId::Close => LookupAction::Close,
                         HitId::Explain => LookupAction::ToggleDetails,
+                        HitId::Favorite => LookupAction::ToggleFavorite,
                         HitId::Copy => LookupAction::CopyMeaning,
                         HitId::ToggleDictionary => LookupAction::ToggleDictionary,
                         HitId::ToggleContext => LookupAction::ToggleContext,

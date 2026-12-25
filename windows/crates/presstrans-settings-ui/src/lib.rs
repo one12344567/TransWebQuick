@@ -1,4 +1,4 @@
-//! On-demand 5-tab settings window hosted on WebView2 (`wry`).
+//! On-demand settings window hosted on WebView2 (`wry`).
 
 use std::cell::RefCell;
 use std::num::NonZeroIsize;
@@ -134,6 +134,8 @@ impl From<&UsagePage> for UsagePagePayload {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum SettingsCommand {
     Ready,
+    LoadFavorites,
+    RemoveFavorite { id: i64 },
     UpdatePrefs {
         patch: PrefsPatch,
     },
@@ -323,6 +325,14 @@ impl SettingsWindow {
         let st = self.inner.borrow();
         if let Some(ref wv) = st.webview {
             let _ = wv.evaluate_script(&format!("window.__PT_APPLY_STATE__({json});"));
+        }
+    }
+
+    pub fn push_favorites(&self, entries: Option<&[presstrans_core::favorites::Favorite]>) {
+        if let Some(wv) = self.inner.borrow().webview.as_ref() {
+            if let Ok(json) = serde_json::to_string(&entries) {
+                let _ = wv.evaluate_script(&format!("window.__PT_FAVORITES__({json});"));
+            }
         }
     }
 
