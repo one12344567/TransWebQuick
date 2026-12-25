@@ -24,6 +24,10 @@ import PressTransCore
     var terminateSignal:DispatchSourceSignal?
     func applicationDidFinishLaunching(_ notification:Notification) {
         panel=PanelController()
+        panel.model.openFavorites = { [weak self] in
+            self?.panel.hide()
+            self?.favorites()
+        }
         state.recover();state.onForce={[weak self] point in self?.performLookup(at:point)}
         state.onCaptureTest={[weak self] in
             guard let self else{return}
@@ -48,6 +52,7 @@ import PressTransCore
         let title=NSMenuItem(title:L("PressTrans · 按压翻译"),action:nil,keyEquivalent:""); title.isEnabled=false; menu.addItem(title)
         add(menu,L("框选区域翻译  ⌘⇧S"),#selector(startRegionSelection)); add(menu,L("演示 1:1 框选浮窗"),#selector(previewRegionOverlay)); menu.addItem(.separator())
         add(menu,L("翻译选中文字  ⌥⇧T"),#selector(lookup)); add(menu,L("手动查询…"),#selector(manual)); menu.addItem(.separator())
+        add(menu,L("收藏夹"),#selector(favorites))
         add(menu,L("预览原生浮窗"),#selector(preview)); add(menu,L("设置与使用指南…"),#selector(settings)); menu.addItem(.separator()); add(menu,L("退出 PressTrans"),#selector(quit))
         add(menu,L("隐藏菜单栏图标"),#selector(hideMenuBar))
         item.menu=menu;item.isVisible=state.menuVisible
@@ -143,7 +148,8 @@ import PressTransCore
     }
     @objc func settings() { showWindow(manual:false) }
     @objc func manual() { showWindow(manual:true) }
-    func showWindow(manual:Bool) {
+    @objc func favorites() { showWindow(manual: false, openFavorites: true) }
+    func showWindow(manual:Bool, openFavorites:Bool = false) {
         captureTask?.cancel()
         if window == nil {
             window=NSWindow(contentRect:NSRect(x:0,y:0,width:700,height:480),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
@@ -153,7 +159,7 @@ import PressTransCore
         window?.contentView=NSHostingView(rootView:SettingsView(appState:state,menuVisibility:{[weak self] visible in self?.setMenuVisible(visible)},manualMode:manual,changeMode:{[weak self] in self?.showWindow(manual:!manual)},preview:{[weak self] in self?.preview()},regionPreview:{[weak self] in self?.startRegionSelection()},translate:{[weak self] text in
             guard let self,let context=ContextBuilder.make(selection:text,surrounding:nil,sourceApp:L("手动输入")) else{return}
             self.hideSettings();self.panel.model.show(context);self.panel.show()
-        }))
+        }, openFavorites: openFavorites))
         NSApp.setActivationPolicy(.regular)
         state.refreshPermission()
         NSApp.activate(ignoringOtherApps:true);window?.makeKeyAndOrderFront(nil)

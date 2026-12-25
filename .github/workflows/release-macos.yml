@@ -1,0 +1,62 @@
+name: Release macOS
+on:
+  push:
+    tags: ['macos-v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build universal app and offline dictionary
+        shell: bash
+        run: |
+          set -eo pipefail
+          PRESSTRANS_RELEASE=1 bash scripts/build-native.sh 2>&1 | tee build.log || {
+            grep -E 'error:|Error:|fatal|failed' build.log | tail -10 | sed 's/^/::error::/'
+            exit 1
+          }
+      - name: Verify and archive
+        run: |
+          app=native/build/PressTrans.app
+          version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+          test "macos-v$version" = "$GITHUB_REF_NAME"
+          test -s "$app/Contents/Resources/dictionary.sqlite"
+          archive="PressTrans-v$version-macOS-universal.zip"
+          ditto -c -k --keepParent "$app" "$archive"
+          ditto -x -k "$archive" "$RUNNER_TEMP/verify"
+          codesign --verify --strict "$RUNNER_TEMP/verify/PressTrans.app"
+          shasum -a 256 "$archive" > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-universal
+          path: |
+            PressTrans-*.zip
+            SHA256SUMS.txt
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-universal
+      - name: Publish macOS release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "PressTrans for macOS ${GITHUB_REF_NAME#macos-}" \
+            --notes '支持 Apple 芯片和 Intel，macOS 14 及以上，框选翻译建议 macOS 15.2 及以上。下载下方 universal.zip，解压后将 PressTrans.app 移到应用程序。此版本使用临时签名，未经 Apple Developer ID 签名和公证，首次打开可能被 macOS 拦截。
+
+          - 在查词和框选翻译浮窗点书签，保存原文与释义。
+          - 收藏夹支持搜索、按日期筛选、隐藏答案自测和导出 CSV 或 Anki TSV。
+          - 优化多栏、混合文字和相邻行取词，内含离线英汉词典。
+
+          Universal build for Apple silicon and Intel. Includes bookmarks, study exports and improved text targeting. Ad hoc signed, not notarized.' \
+            PressTrans-*.zip SHA256SUMS.txt

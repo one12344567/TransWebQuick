@@ -461,12 +461,7 @@ public enum RegionBlockMerger {
         }
         guard !cleaned.isEmpty else { return [] }
 
-        let initialSorted = cleaned.sorted {
-            if abs($0.box.y - $1.box.y) > min($0.box.h, $1.box.h) / 2 {
-                return $0.box.y < $1.box.y
-            }
-            return $0.box.x < $1.box.x
-        }
+        let initialSorted = readingOrder(cleaned, box: { $0.box })
         let sorted = stitchInlineFragments(initialSorted)
 
         // Pre-detect lines that share a horizontal row with another column (OCR text, numbers, or non-text icons).
@@ -517,10 +512,7 @@ public enum RegionBlockMerger {
             }
         }
 
-        let ordered = clusters.sorted {
-            if abs($0.box.y - $1.box.y) > 24 { return $0.box.y < $1.box.y }
-            return $0.box.x < $1.box.x
-        }
+        let ordered = readingOrder(clusters, box: { $0.box }, maximumDrift: 24)
 
         let heights = ordered.flatMap { $0.lines.map(\.box.h) }.sorted()
         let medianH = heights[heights.count / 2]
@@ -859,6 +851,30 @@ public enum RegionBlockMerger {
             }
         }
         return bestIndex
+    }
+
+    // Pairwise "same row" comparisons are not transitive. Anchor each row to
+    // its first baseline before sorting horizontally, even for staggered columns.
+    private static func readingOrder<T>(_ items: [T], box: (T) -> NormalizedBox,
+                                        maximumDrift: Int = .max) -> [T] {
+        let vertical = items.sorted {
+            let a = box($0), b = box($1)
+            return (a.y, a.x, a.h, a.w) < (b.y, b.x, b.h, b.w)
+        }
+        var result: [T] = []
+        var start = 0
+        while start < vertical.count {
+            let anchor = box(vertical[start])
+            var end = start + 1
+            while end < vertical.count {
+                let next = box(vertical[end])
+                if next.y - anchor.y > min(maximumDrift, min(anchor.h, next.h) / 2) { break }
+                end += 1
+            }
+            result.append(contentsOf: vertical[start..<end].sorted { box($0).x < box($1).x })
+            start = end
+        }
+        return result
     }
 
     private static func stitchInlineFragments(_ sorted: [RawLine]) -> [RawLine] {
@@ -1683,11 +1699,14 @@ public enum RegionLayoutSolver {
         clusteredSizes: [CGFloat],
         canvasSize: CGSize
     ) -> [SolvedBlock] {
-        let order = blocks.indices.sorted {
-            if abs(baseFrames[$0].minY - baseFrames[$1].minY) > 2 {
-                return baseFrames[$0].minY < baseFrames[$1].minY
-            }
-            return baseFrames[$0].minX < baseFrames[$1].minX
+        var order = blocks.indices.sorted { baseFrames[$0].minY < baseFrames[$1].minY }
+        var start = 0
+        while start < order.count {
+            let y = baseFrames[order[start]].minY
+            var end = start + 1
+            while end < order.count && baseFrames[order[end]].minY - y <= 2 { end += 1 }
+            order[start..<end].sort { baseFrames[$0].minX < baseFrames[$1].minX }
+            start = end
         }
         let fullErase = CGRect(origin: .zero, size: canvasSize)
 

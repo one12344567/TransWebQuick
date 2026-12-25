@@ -3,9 +3,9 @@ import SwiftUI
 import PressTransCore
 
 private enum SettingsPage:String,CaseIterable,Identifiable {
-    case general="通用",translation="翻译",service="服务",appearance="界面",usage="用量"
+    case general="通用",translation="翻译",service="服务",appearance="界面",favorites="收藏夹",usage="用量"
     var id:String {rawValue}
-    var symbol:String {switch self {case .general:"slider.horizontal.3";case .translation:"character.bubble";case .service:"externaldrive.connected.to.line.below";case .appearance:"paintpalette";case .usage:"chart.bar.xaxis"}}
+    var symbol:String {switch self {case .general:"slider.horizontal.3";case .translation:"character.bubble";case .service:"externaldrive.connected.to.line.below";case .appearance:"paintpalette";case .favorites:"bookmark";case .usage:"chart.bar.xaxis"}}
 }
 private final class SettingsState:ObservableObject {
     @Published var page:SettingsPage = .translation
@@ -46,6 +46,7 @@ private struct SidebarMaterial:NSViewRepresentable {
     @ObservedObject var appState:ApplicationState
     var menuVisibility:(Bool)->Void
     var manualMode:Bool;var changeMode:()->Void;var preview:()->Void;var regionPreview:()->Void;var translate:(String)->Void
+    var openFavorites = false
     @StateObject private var state=SettingsState()
     // A is the default; appearance choices live in the dedicated visual settings page.
     @AppStorage("settingsStyle") private var style="glass"
@@ -84,13 +85,13 @@ private struct SidebarMaterial:NSViewRepresentable {
                 }.padding(.horizontal,28).padding(.top,22).padding(.bottom,16)
                 ScrollView {
                     VStack(alignment:.leading,spacing:24) {
-                        switch state.page {case .general:general;case .translation:translation;case .service:service;case .appearance:AppearanceView(showPopover:preview);case .usage:UsageView()}
+                        switch state.page {case .general:general;case .translation:translation;case .service:service;case .appearance:AppearanceView(showPopover:preview);case .favorites:FavoritesView();case .usage:UsageView()}
                     }.frame(maxWidth:580,alignment:.leading).padding(.horizontal,28).padding(.top,6).padding(.bottom,28).frame(maxWidth:.infinity)
                 }.scrollIndicators(.automatic)
             }.background(Color(nsColor:paper ? .textBackgroundColor:.windowBackgroundColor))
         }.frame(minWidth:660,minHeight:450).tint(accent)
         .animation(reduceMotion ? nil:.easeInOut(duration:0.16),value:style)
-        .onAppear{state.manual=manualMode}
+        .onAppear{state.manual=manualMode;if openFavorites {state.page = .favorites}}
         .sheet(isPresented:$state.editService,onDismiss:{state.key=""}){serviceEditor}
         .sheet(isPresented:$state.manual){manual}
         .sheet(isPresented:$state.permissions){permissions}

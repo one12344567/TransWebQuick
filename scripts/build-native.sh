@@ -25,9 +25,9 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>PressTrans</string>
 <key>CFBundleIdentifier</key><string>com.presstrans.mac</string>
 <key>CFBundleName</key><string>PressTrans</string>
-<key>CFBundleVersion</key><string>10</string>
+<key>CFBundleVersion</key><string>11</string>
 <key>CFBundleIconFile</key><string>PressTrans</string>
-<key>CFBundleShortVersionString</key><string>0.5.4</string>
+<key>CFBundleShortVersionString</key><string>0.6.0</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hans</string><string>zh-Hant</string></array>
 <key>CFBundlePackageType</key><string>APPL</string>
@@ -36,5 +36,18 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
-python3 scripts/sign-native.py "$APP"
+if [[ "${PRESSTRANS_RELEASE:-0}" == 1 ]]; then
+ # Build each slice independently so the native test executable stays runnable.
+ [[ "$(uname -m)" == arm64 ]]
+ intel=(--package-path native --scratch-path native/.build/intel --arch x86_64 -c release)
+ swift build "${intel[@]}" --product PressTrans
+ BIN="$APP/Contents/MacOS/PressTrans"
+ lipo -create native/.build/release/PressTrans "$(swift build "${intel[@]}" --show-bin-path)/PressTrans" -output "$BIN"
+ arches=" $(lipo -archs "$BIN") "
+ [[ "$arches" == *" arm64 "* && "$arches" == *" x86_64 "* ]]
+ codesign --force --timestamp=none --sign - "$APP"
+ codesign --verify --strict "$APP"
+else
+ python3 scripts/sign-native.py "$APP"
+fi
 printf 'Built: %s\n' "$APP"

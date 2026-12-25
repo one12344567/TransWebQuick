@@ -177,6 +177,9 @@ final class TextCapture {
                 fragments=lineRects(element,range:numeric,text:selected,fallback:anchor)
             }
         }
+        if let point, !fragments.isEmpty, !fragments.contains(where: { $0.insetBy(dx: -1, dy: -1).contains(point) }) {
+            return nil
+        }
         return CaptureResult(context:context,anchor:anchor,processID:processID,highlightRects:fragments)
     }
     private static func captureElement(_ focused:AXUIElement,processID:pid_t,appName:String,point:CGPoint?) throws -> CaptureResult {
@@ -230,6 +233,9 @@ final class TextCapture {
         }
         if let point,let anchor,!anchor.insetBy(dx:-1,dy:-1).contains(point) {throw CaptureFailure.unsupported}
         let fragments=hasRange ? lineRects(focused,range:range,text:selected,fallback:anchor):[]
+        if let point, !fragments.isEmpty, !fragments.contains(where: { $0.insetBy(dx: -1, dy: -1).contains(point) }) {
+            throw CaptureFailure.unsupported
+        }
         return CaptureResult(context: context, anchor: anchor, processID: processID,highlightRects:fragments)
     }
 }
