@@ -13,3 +13,11 @@ native/build/
 native/Resources/dictionary.sqlite
 native/Resources/*.building
 native/.signing/
+windows/target/
+windows/build/
+windows/assets/dictionary.sqlite
+windows/assets/dictionary-info.json
+windows/assets/ECDICT-LICENSE.txt
+windows/assets/*.building
+windows/assets/models/
+windows/assets/ocr/

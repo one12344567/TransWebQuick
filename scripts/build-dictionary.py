@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Build a reproducible, indexed English–Chinese dictionary; no user data involved."""
+import argparse
 import csv
 import hashlib
 import json
@@ -12,20 +13,32 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 REV = "39cfb9672c0906b63569e0453c2e6abfb9ab182a"
 BASE = f"https://raw.githubusercontent.com/skywind3000/ECDICT/{REV}/"
 SOURCE = ROOT / "local-records/dictionary-source/ecdict.csv"
-DEST = ROOT / "native/Resources"
+DEFAULT_DEST = ROOT / "native/Resources"
+
 
 def normalize(text):
     text = text.lower().replace("’", "'").replace("‘", "'").replace("–", "-").replace("—", "-")
     return " ".join(text.split()).strip(" .,!?:;\"()[]{}")
 
+
 def main():
+    parser = argparse.ArgumentParser(description="Build reproducible English-Chinese SQLite dictionary.")
+    parser.add_argument(
+        "--output",
+        type=pathlib.Path,
+        default=DEFAULT_DEST,
+        help="Destination directory for dictionary.sqlite and metadata (default: native/Resources)",
+    )
+    args = parser.parse_args()
+    dest = args.output if args.output.is_absolute() else (ROOT / args.output)
+
     SOURCE.parent.mkdir(parents=True, exist_ok=True)
-    DEST.mkdir(parents=True, exist_ok=True)
+    dest.mkdir(parents=True, exist_ok=True)
     if not SOURCE.exists():
         temporary = SOURCE.with_suffix(".download")
         urllib.request.urlretrieve(BASE + "ecdict.csv", temporary)
         temporary.replace(SOURCE)
-    license_path = DEST / "ECDICT-LICENSE.txt"
+    license_path = dest / "ECDICT-LICENSE.txt"
     if not license_path.exists():
         urllib.request.urlretrieve(BASE + "LICENSE", license_path)
     digest = hashlib.sha256(SOURCE.read_bytes()).hexdigest()
@@ -33,7 +46,7 @@ def main():
     lock = json.loads(lock_path.read_text())
     if digest != lock["sha256"]:
         raise SystemExit("Dictionary source checksum mismatch; refusing to build")
-    target = DEST / "dictionary.sqlite"
+    target = dest / "dictionary.sqlite"
     temporary = target.with_suffix(".building")
     temporary.unlink(missing_ok=True)
     db = sqlite3.connect(temporary)
@@ -79,7 +92,7 @@ def main():
     assert size < 300_000_000, f"Dictionary exceeds 300 MB budget: {size}"
     metadata["bytes"] = size
     metadata["license"] = "MIT; see ECDICT-LICENSE.txt"
-    (DEST / "dictionary-info.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n")
+    (dest / "dictionary-info.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n")
     print(f"Built {count:,} entries, {size / 1_000_000:.1f} MB: {target}")
 
 if __name__ == "__main__":

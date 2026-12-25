@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "description": "PP-OCRv5 mobile ONNX models (plus v2.0 direction classifier) for offline high-precision 4-corner rotated OCR",
+  "models": [
+    {
+      "name": "ch_PP-OCRv5_mobile_det.onnx",
+      "role": "text_detection",
+      "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.5.0/onnx/PP-OCRv5/det/ch_PP-OCRv5_mobile_det.onnx",
+      "sha256": null
+    },
+    {
+      "name": "ch_ppocr_mobile_v2.0_cls_infer.onnx",
+      "role": "direction_classification",
+      "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.5.0/onnx/PP-OCRv4/cls/ch_ppocr_mobile_v2.0_cls_infer.onnx",
+      "sha256": null
+    },
+    {
+      "name": "ch_PP-OCRv5_rec_mobile_infer.onnx",
+      "role": "text_recognition",
+      "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.5.0/onnx/PP-OCRv5/rec/ch_PP-OCRv5_rec_mobile_infer.onnx",
+      "sha256": null
+    }
+  ]
+}
