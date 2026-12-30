@@ -56,6 +56,8 @@
 2. 当前安装包暂未购买 Apple 公证，首次打开若被拦截，在 **系统设置 → 隐私与安全性** 点击 **仍要打开**（或执行 `xattr -cr /Applications/SpotTrans.app`）。
 3. 按界面提示开启 **屏幕录制**（框选识别）与 **辅助功能**（跨应用取词）权限即可使用。
 
+> **关于 Windows 版（早期预览）**：[Releases](https://github.com/one12344567/TransWebQuick/releases/latest) 中已统一提供 `v0.7.0` 的 Windows `x64` 安装包（`setup.exe` / `portable.zip`），但 **Windows 端尚未完成核心开发（V3 版面还原引擎与新版设置交互均未移植），目前整体体验较为粗糙**，日常主力使用建议选择 macOS 版。
+
 ## 从源码构建
 
 ```sh

@@ -1,11 +1,11 @@
 #ifndef AppVersion
-  #define AppVersion "3.3.0"
+  #define AppVersion "0.7.0"
 #endif
 #ifndef TagLabel
-  #define TagLabel "v3.3.0"
+  #define TagLabel "v0.7.0"
 #endif
 #ifndef SourceDir
-  #define SourceDir "..\..\dist\staging\PressTrans-v3.3.0-win-x64"
+  #define SourceDir "..\..\dist\staging\SpotTrans-v0.7.0-win-x64"
 #endif
 #ifndef OutputDir
   #define OutputDir "..\..\dist"
@@ -16,25 +16,25 @@
 
 [Setup]
 AppId={{8D6B7D92-4D5A-4B53-B6D7-F9C02F174B12}
-AppName=PressTrans
+AppName=SpotTrans
 AppVersion={#AppVersion}
-AppVerName=PressTrans {#TagLabel}
-AppPublisher=PressTrans
-DefaultDirName={autopf}\PressTrans
-DefaultGroupName=PressTrans
+AppVerName=SpotTrans {#TagLabel} (Preview)
+AppPublisher=SpotTrans
+DefaultDirName={autopf}\SpotTrans
+DefaultGroupName=SpotTrans
 AllowNoIcons=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir={#OutputDir}
-OutputBaseFilename=PressTrans-{#TagLabel}-win-x64-setup
+OutputBaseFilename=SpotTrans-{#TagLabel}-win-x64-setup
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 AppMutex=Local\PressTransWindowsSingleInstance
-UninstallDisplayName=PressTrans
-UninstallDisplayIcon={app}\PressTrans.exe
+UninstallDisplayName=SpotTrans
+UninstallDisplayIcon={app}\SpotTrans.exe
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -46,7 +46,7 @@ Name: "compact"; Description: "Compact installation"
 Name: "custom"; Description: "Custom installation"; Flags: iscustom
 
 [Components]
-Name: "core"; Description: "PressTrans Core Application"; Types: full compact custom; Flags: fixed
+Name: "core"; Description: "SpotTrans Core Application"; Types: full compact custom; Flags: fixed
 #if HasOcrModels
 Name: "ocr"; Description: "Offline High-Precision OCR Models (PP-OCRv5)"; Types: full compact custom
 #endif
@@ -57,11 +57,11 @@ Name: "dictionary"; Description: "Offline English-Chinese Dictionary (ECDICT)"; 
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "autostart"; Description: "Launch PressTrans automatically when Windows starts"; GroupDescription: "Startup:"
+Name: "autostart"; Description: "Launch SpotTrans automatically when Windows starts"; GroupDescription: "Startup:"
 
 [Files]
 #if HasDictionary || HasOcrModels
-Source: "{#SourceDir}\PressTrans.exe"; DestDir: "{app}"; Components: core; Flags: ignoreversion
+Source: "{#SourceDir}\SpotTrans.exe"; DestDir: "{app}"; Components: core; Flags: ignoreversion
 Source: "{#SourceDir}\onnxruntime*.dll"; DestDir: "{app}"; Components: core; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#SourceDir}\README.md"; DestDir: "{app}"; Components: core; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#SourceDir}\LICENSE"; DestDir: "{app}"; Components: core; Flags: ignoreversion skipifsourcedoesntexist
@@ -73,20 +73,20 @@ Source: "{#SourceDir}\dictionary.sqlite"; DestDir: "{app}"; Components: dictiona
 Source: "{#SourceDir}\ECDICT-LICENSE.txt"; DestDir: "{app}"; Components: dictionary; Flags: ignoreversion skipifsourcedoesntexist
 #endif
 #else
-Source: "{#SourceDir}\PressTrans.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\SpotTrans.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\onnxruntime*.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#SourceDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#SourceDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 #endif
 
 [Icons]
-Name: "{group}\PressTrans"; Filename: "{app}\PressTrans.exe"
-Name: "{group}\PressTrans Settings"; Filename: "{app}\PressTrans.exe"; Parameters: "--settings"
-Name: "{group}\Uninstall PressTrans"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\PressTrans"; Filename: "{app}\PressTrans.exe"; Tasks: desktopicon
+Name: "{group}\SpotTrans"; Filename: "{app}\SpotTrans.exe"
+Name: "{group}\SpotTrans Settings"; Filename: "{app}\SpotTrans.exe"; Parameters: "--settings"
+Name: "{group}\Uninstall SpotTrans"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\SpotTrans"; Filename: "{app}\SpotTrans.exe"; Tasks: desktopicon
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "PressTrans"; ValueData: """{app}\PressTrans.exe"" --silent"; Flags: uninsdeletevalue; Tasks: autostart
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "SpotTrans"; ValueData: """{app}\SpotTrans.exe"" --silent"; Flags: uninsdeletevalue; Tasks: autostart
 
 [Run]
-Filename: "{app}\PressTrans.exe"; Parameters: "--settings"; Description: "Open PressTrans Settings"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\SpotTrans.exe"; Parameters: "--settings"; Description: "Open SpotTrans Settings"; Flags: nowait postinstall skipifsilent

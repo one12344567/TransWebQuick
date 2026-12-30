@@ -1,0 +1,186 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional version label override (e.g. v0.7.0)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build universal app and offline dictionary
+        shell: bash
+        run: |
+          set -eo pipefail
+          SPOTTRANS_RELEASE=1 bash scripts/build-native.sh 2>&1 | tee build.log || {
+            grep -E 'error:|Error:|fatal|failed' build.log | tail -15 | sed 's/^/::error::/'
+            exit 1
+          }
+      - name: Verify and archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          app=native/build/SpotTrans.app
+          version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            test "v$version" = "$GITHUB_REF_NAME"
+          fi
+          test -s "$app/Contents/Resources/dictionary.sqlite"
+          arches=" $(lipo -archs "$app/Contents/MacOS/SpotTrans") "
+          [[ "$arches" == *" arm64 "* && "$arches" == *" x86_64 "* ]]
+          archive="SpotTrans-v$version-macOS-universal.zip"
+          ditto -c -k --keepParent "$app" "$archive"
+          ditto -x -k "$archive" "$RUNNER_TEMP/verify"
+          codesign --verify --strict "$RUNNER_TEMP/verify/SpotTrans.app"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-universal
+          path: SpotTrans-*-macOS-universal.zip
+
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo dependencies and target
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: windows -> target
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build offline dictionary
+        shell: pwsh
+        run: |
+          python scripts/build-dictionary.py --output windows/assets
+
+      - name: Download PP-OCRv5 offline OCR models
+        shell: pwsh
+        run: |
+          python scripts/build-ocr-models.py --output windows/assets/ocr
+
+      - name: Run workspace tests and clippy
+        shell: pwsh
+        run: |
+          if (Test-Path "windows/assets/dictionary.sqlite") {
+            $env:PRESSTRANS_DICTIONARY = (Resolve-Path "windows/assets/dictionary.sqlite").Path
+          }
+          if (Test-Path "windows/assets/ocr/ch_PP-OCRv5_mobile_det.onnx") {
+            $env:PRESSTRANS_OCR_DIR = (Resolve-Path "windows/assets/ocr").Path
+          }
+          function Invoke-CargoCheck([string[]]$CargoArgs) {
+            & cargo @CargoArgs 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/cargo.log"
+            if ($LASTEXITCODE -ne 0) {
+              Get-Content "$env:RUNNER_TEMP/cargo.log" -Tail 70 |
+                Where-Object { $_ -match 'error|failed|panicked|\.rs:|assertion|left:|right:' } |
+                ForEach-Object { Write-Host "::error::$($_)" }
+              exit 1
+            }
+          }
+          Invoke-CargoCheck -CargoArgs @("test","--locked","--workspace","--manifest-path","windows/Cargo.toml","--message-format=short")
+          Invoke-CargoCheck -CargoArgs @("clippy","--locked","--workspace","--all-targets","--manifest-path","windows/Cargo.toml","--message-format=short","--","-D","warnings")
+
+      - name: Package portable ZIP and Inno Setup installer
+        shell: pwsh
+        run: |
+          $tag = "${{ inputs.version }}"
+          if ([string]::IsNullOrWhiteSpace($tag) -and "${{ github.ref_type }}" -eq "tag") {
+            $tag = "${{ github.ref_name }}"
+          }
+          $pkgArgs = @{ SkipDictionary = $true; SkipOcrModels = $true }
+          if (-not [string]::IsNullOrWhiteSpace($tag)) {
+            $pkgArgs["Version"] = $tag
+          }
+          & scripts/package-windows.ps1 @pkgArgs
+          Get-Item "dist/SpotTrans-*-win-x64-portable.zip" | Out-Null
+          Get-Item "dist/SpotTrans-*-win-x64-setup.exe" | Out-Null
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: |
+            dist/SpotTrans-*-win-x64-portable.zip
+            dist/SpotTrans-*-win-x64-setup.exe
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-macos, build-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Verify checksums and publish Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd release-assets
+          ls -la
+          sha256sum SpotTrans-* | sort -k2 > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          cd ..
+
+          cat > notes.md <<'NOTES'
+          | 平台 | 下载文件 | 说明 |
+          |---|---|---|
+          | **macOS (Apple Silicon & Intel)** | `SpotTrans-${{ github.ref_name }}-macOS-universal.zip` | **主力推荐**：macOS 14.0+（框选建议 15.2+），原生 Swift + V3 版面还原引擎 |
+          | **Windows (x64 安装版)** | `SpotTrans-${{ github.ref_name }}-win-x64-setup.exe` | 早期预览：未完成主要开发，体验较粗糙 |
+          | **Windows (x64 绿色版)** | `SpotTrans-${{ github.ref_name }}-win-x64-portable.zip` | 早期预览：未完成主要开发，体验较粗糙 |
+          | **校验文件** | `SHA256SUMS.txt` | 所有安装包的 SHA-256 校验和 |
+
+          > **macOS 首次打开提示**：当前版本使用临时签名（Ad-hoc），未经 Apple Developer ID 公证。解压拖入 `/Applications` 后如被 Gatekeeper 拦截，请在「系统设置 → 隐私与安全性」点击**仍要打开**（或执行 `xattr -cr /Applications/SpotTrans.app`）。
+          >
+          > **Windows 说明**：Windows 版仅作版本号同步与早期预览归档，**尚未完成核心开发（V3 版面还原与新版交互未移植），当前较为粗糙**。
+
+          ### 更新要点
+          - 全新品牌 **SpotTrans** 与纯矢量活字套印图标（H5-A 主图标 + M1 状态栏图标），首次启动自动迁移原 PressTrans 偏好设置与本地数据。
+          - 全新 **V3 版面还原引擎**：CoreText 单源矢量排版、行内数学公式与二维上下标张量原生混排、自然分段与多行列表左缘对齐、前置图标与边框保留。
+          - 操作体验重构：默认顶部状态栏菜单、自定义全局快捷键、云端模型一键预设（DeepSeek / Qwen / Kimi / OpenAI 及自定义网关）、端侧 Apple Intelligence / 离线翻译环境检测。
+          - 本地隐私限额：内置可选「保存异常翻译」与点踩导出（最近缓存 50 条上限），用量账本 10,000 条上限。
+
+          ---
+          Universal macOS build (recommended) + early preview Windows x64 builds (major Windows development unfinished, rough experience). Ad-hoc signed on macOS (run `xattr -cr /Applications/SpotTrans.app` or allow in System Settings if blocked).
+          NOTES
+
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --title "SpotTrans ${GITHUB_REF_NAME} (Beta)" \
+              --notes-file notes.md \
+              --latest
+            gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber \
+              release-assets/SpotTrans-* release-assets/SHA256SUMS.txt
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+              --title "SpotTrans ${GITHUB_REF_NAME} (Beta)" \
+              --notes-file notes.md \
+              release-assets/SpotTrans-* release-assets/SHA256SUMS.txt
+          fi

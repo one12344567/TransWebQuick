@@ -41,12 +41,20 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 if [[ "${SPOTTRANS_RELEASE:-${PRESSTRANS_RELEASE:-0}}" == 1 ]]; then
- # Build each slice independently so the native test executable stays runnable.
- [[ "$(uname -m)" == arm64 ]]
- intel=(--package-path native --build-system native --scratch-path native/.build/intel --arch x86_64 -c release)
- swift build "${intel[@]}" --product SpotTrans
+ # Build each slice independently so both arm64 and x86_64 macOS 26 runners produce a Universal binary.
+ host_arch="$(uname -m)"
+ if [[ "$host_arch" == "arm64" ]]; then
+  other_arch="x86_64"
+ elif [[ "$host_arch" == "x86_64" ]]; then
+  other_arch="arm64"
+ else
+  echo "Unsupported host architecture: $host_arch" >&2
+  exit 1
+ fi
+ other_flags=(--package-path native --build-system native --disable-sandbox --scratch-path "native/.build/$other_arch" --arch "$other_arch" -c release)
+ swift build "${other_flags[@]}" --product SpotTrans
  BIN="$APP/Contents/MacOS/SpotTrans"
- lipo -create "$bin_dir/SpotTrans" "$(swift build "${intel[@]}" --show-bin-path)/SpotTrans" -output "$BIN"
+ lipo -create "$bin_dir/SpotTrans" "$(swift build "${other_flags[@]}" --show-bin-path)/SpotTrans" -output "$BIN"
  arches=" $(lipo -archs "$BIN") "
  [[ "$arches" == *" arm64 "* && "$arches" == *" x86_64 "* ]]
  codesign --force --timestamp=none --sign - "$APP"

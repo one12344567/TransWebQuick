@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity version="3.1.0.0" processorArchitecture="*" name="PressTrans.Windows" type="win32"/>
-  <description>PressTrans Windows instant translation assistant</description>
+  <assemblyIdentity version="0.7.0.0" processorArchitecture="*" name="SpotTrans.Windows" type="win32"/>
+  <description>SpotTrans Windows instant translation assistant</description>
   <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
     <application>
       <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>

@@ -56,6 +56,8 @@ Comparison cards, flowcharts, rotated labels, and tables stay cleanly aligned in
 2. Builds are ad-hoc signed without Apple notarization. If macOS blocks the first launch, click **Open Anyway** in **System Settings → Privacy & Security** (or run `xattr -cr /Applications/SpotTrans.app`).
 3. Grant **Screen Recording** (for region capture) and **Accessibility** (for cross-app selection lookup) when prompted.
 
+> **Windows Builds (Early Preview)**: Windows `x64` packages (`setup.exe` / `portable.zip`) are published under the same `v0.7.0` release on [Releases](https://github.com/one12344567/TransWebQuick/releases/latest), **but major Windows development is unfinished (Layout Engine v3 and the redesigned UX have not been ported yet) and the experience is still rough**. macOS is the primary supported platform.
+
 ## Build from Source
 
 ```sh

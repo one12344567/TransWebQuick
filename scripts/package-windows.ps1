@@ -16,7 +16,7 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
     if ($CargoText -match '(?m)^version\s*=\s*"([^"]+)"') {
         $Version = $Matches[1]
     } else {
-        $Version = "3.3.0"
+        $Version = "0.7.0"
     }
 }
 
@@ -25,7 +25,7 @@ $TagLabel = "v$CleanVersion"
 if ($CleanVersion -match '^(\d+\.\d+\.\d+)') {
     $NumericVersion = $Matches[1]
 } else {
-    $NumericVersion = "3.3.0"
+    $NumericVersion = "0.7.0"
 }
 
 if (-not $SkipBuild) {
@@ -48,7 +48,7 @@ if (-not (Test-Path $ExePath)) {
 
 $DistDir = Join-Path $Root "dist"
 $StagingRoot = Join-Path $DistDir "staging"
-$PackageName = "PressTrans-$TagLabel-win-x64"
+$PackageName = "SpotTrans-$TagLabel-win-x64"
 $StageDir = Join-Path $StagingRoot $PackageName
 
 if (Test-Path $StageDir) {
@@ -56,7 +56,7 @@ if (Test-Path $StageDir) {
 }
 New-Item -ItemType Directory -Force -Path $StageDir | Out-Null
 
-Copy-Item -Path $ExePath -Destination (Join-Path $StageDir "PressTrans.exe") -Force
+Copy-Item -Path $ExePath -Destination (Join-Path $StageDir "SpotTrans.exe") -Force
 
 $ReleaseDir = Split-Path -Parent $ExePath
 $OrtDlls = Get-ChildItem -Path $ReleaseDir -Filter "onnxruntime*.dll" -File -ErrorAction SilentlyContinue

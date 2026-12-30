@@ -1,6 +1,8 @@
-# PressTrans Windows (Rust)
+# SpotTrans Windows (Rust) — Early Preview
 
-1:1 native Windows port of [PressTrans](../native/README.md), built in Rust across five workspace crates under `windows/`.
+> **Note**: Windows is synced to unified version `0.7.0` as an early preview. Major development (Layout Engine v3 and redesigned settings UX parity with macOS) is not finished yet and the experience is still rough.
+
+Native Windows port of SpotTrans, built in Rust across five workspace crates under `windows/`.
 
 ## Workspace Architecture
 
@@ -51,7 +53,7 @@ powershell -ExecutionPolicy Bypass -File scripts\package-windows.ps1 -SkipDictio
 ```
 
 - Output artifacts are placed in `dist/`:
-  - `PressTrans-v<version>-win-x64-portable.zip`
-  - `PressTrans-v<version>-win-x64-setup.exe` (when Inno Setup 6 is installed)
+  - `SpotTrans-v<version>-win-x64-portable.zip`
+  - `SpotTrans-v<version>-win-x64-setup.exe` (when Inno Setup 6 is installed)
   - `SHA256SUMS.txt`
-- Automated GitHub Releases: push a `v*` tag (`git tag v3.0.0 && git push origin v3.0.0`) to trigger `.github/workflows/release-windows.yml`.
+- Automated GitHub Releases: push a `v*` tag (`git tag v0.7.0 && git push origin v0.7.0`) to trigger `.github/workflows/release.yml`.
