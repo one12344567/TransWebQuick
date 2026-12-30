@@ -1,0 +1,336 @@
+{
+  "caseID": "syn04-flowchart-architecture",
+  "widthPt": 820,
+  "heightPt": 360,
+  "scale": 2,
+  "blocks": [
+    {
+      "id": "n1",
+      "text": "Pixel Observer",
+      "mode": "anchor",
+      "styleGroupID": "sg_node",
+      "fontPt": 14,
+      "fontWeight": "semibold",
+      "colorRGB": [
+        30,
+        58,
+        138
+      ],
+      "family": "serif",
+      "translation": "像素观测",
+      "rectPt": {
+        "x": 78.609375,
+        "y": 111,
+        "width": 96.765625,
+        "height": 20
+      },
+      "words": [
+        {
+          "text": "Pixel",
+          "rectPt": {
+            "x": 78.609375,
+            "y": 111,
+            "width": 32.046875,
+            "height": 20
+          },
+          "fontPt": 14,
+          "fontWeight": "semibold",
+          "colorRGB": [
+            30,
+            58,
+            138
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Observer",
+          "rectPt": {
+            "x": 115.296875,
+            "y": 111,
+            "width": 60.078125,
+            "height": 20
+          },
+          "fontPt": 14,
+          "fontWeight": "semibold",
+          "colorRGB": [
+            30,
+            58,
+            138
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    },
+    {
+      "id": "e1",
+      "text": "Glyph Mask",
+      "mode": "anchor",
+      "styleGroupID": "sg_edge",
+      "fontPt": 12,
+      "fontWeight": "medium",
+      "colorRGB": [
+        71,
+        85,
+        105
+      ],
+      "family": "serif",
+      "translation": "字形掩膜",
+      "rectPt": {
+        "x": 237.578125,
+        "y": 95.5,
+        "width": 66.734375,
+        "height": 17
+      },
+      "words": [
+        {
+          "text": "Glyph",
+          "rectPt": {
+            "x": 237.578125,
+            "y": 95.5,
+            "width": 32.328125,
+            "height": 17
+          },
+          "fontPt": 12,
+          "fontWeight": "medium",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Mask",
+          "rectPt": {
+            "x": 273.875,
+            "y": 95.5,
+            "width": 30.4375,
+            "height": 17
+          },
+          "fontPt": 12,
+          "fontWeight": "medium",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    },
+    {
+      "id": "n2",
+      "text": "Region Partition",
+      "mode": "anchor",
+      "styleGroupID": "sg_node",
+      "fontPt": 14,
+      "fontWeight": "semibold",
+      "colorRGB": [
+        30,
+        58,
+        138
+      ],
+      "family": "serif",
+      "translation": "区域划分",
+      "rectPt": {
+        "x": 360.90625,
+        "y": 111,
+        "width": 107.96875,
+        "height": 20
+      },
+      "words": [
+        {
+          "text": "Region",
+          "rectPt": {
+            "x": 360.90625,
+            "y": 111,
+            "width": 46.515625,
+            "height": 20
+          },
+          "fontPt": 14,
+          "fontWeight": "semibold",
+          "colorRGB": [
+            30,
+            58,
+            138
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Partition",
+          "rectPt": {
+            "x": 412.0625,
+            "y": 111,
+            "width": 56.8125,
+            "height": 20
+          },
+          "fontPt": 14,
+          "fontWeight": "semibold",
+          "colorRGB": [
+            30,
+            58,
+            138
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    },
+    {
+      "id": "e2",
+      "text": "Coverable",
+      "mode": "anchor",
+      "styleGroupID": "sg_edge",
+      "fontPt": 12,
+      "fontWeight": "medium",
+      "colorRGB": [
+        71,
+        85,
+        105
+      ],
+      "family": "serif",
+      "translation": "可覆盖区",
+      "rectPt": {
+        "x": 525.46875,
+        "y": 95.5,
+        "width": 56.953125,
+        "height": 17
+      },
+      "words": [
+        {
+          "text": "Coverable",
+          "rectPt": {
+            "x": 525.46875,
+            "y": 95.5,
+            "width": 56.953125,
+            "height": 17
+          },
+          "fontPt": 12,
+          "fontWeight": "medium",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "text": "CoreText Solver",
+      "mode": "anchor",
+      "styleGroupID": "sg_node",
+      "fontPt": 14,
+      "fontWeight": "semibold",
+      "colorRGB": [
+        30,
+        58,
+        138
+      ],
+      "family": "serif",
+      "translation": "核心排版",
+      "rectPt": {
+        "x": 639.515625,
+        "y": 111,
+        "width": 106.953125,
+        "height": 20
+      },
+      "words": [
+        {
+          "text": "CoreText",
+          "rectPt": {
+            "x": 639.515625,
+            "y": 111,
+            "width": 60.96875,
+            "height": 20
+          },
+          "fontPt": 14,
+          "fontWeight": "semibold",
+          "colorRGB": [
+            30,
+            58,
+            138
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Solver",
+          "rectPt": {
+            "x": 705.125,
+            "y": 111,
+            "width": 41.34375,
+            "height": 20
+          },
+          "fontPt": 14,
+          "fontWeight": "semibold",
+          "colorRGB": [
+            30,
+            58,
+            138
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    }
+  ],
+  "obstacles": [
+    {
+      "rectPt": {
+        "x": 32,
+        "y": 72,
+        "width": 190,
+        "height": 98
+      }
+    },
+    {
+      "rectPt": {
+        "x": 237.578125,
+        "y": 118.5,
+        "width": 66.734375,
+        "height": 28
+      }
+    },
+    {
+      "rectPt": {
+        "x": 319.890625,
+        "y": 72,
+        "width": 190,
+        "height": 98
+      }
+    },
+    {
+      "rectPt": {
+        "x": 525.46875,
+        "y": 118.5,
+        "width": 56.953125,
+        "height": 28
+      }
+    },
+    {
+      "rectPt": {
+        "x": 598,
+        "y": 72,
+        "width": 190,
+        "height": 98
+      }
+    }
+  ]
+}

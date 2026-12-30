@@ -1,0 +1,1153 @@
+{
+  "bgUniformity" : 0.9016666666666666,
+  "blocks" : [
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 38,
+        "w" : 507,
+        "x" : 39,
+        "y" : 47
+      },
+      "clearance" : {
+        "h" : 100,
+        "w" : 1000,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : false,
+      "fgHex" : "#18263B",
+      "fontPt" : 22.583559168925024,
+      "hasLeftIcon" : false,
+      "id" : "b1",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "heading",
+      "source" : "Adaptive sampling under irregular observations",
+      "translation" : "Adaptive sampling under irregular observations",
+      "weight" : "bold"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 28,
+        "w" : 117,
+        "x" : 39,
+        "y" : 142
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 517,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 16.677089847821556,
+      "hasLeftIcon" : false,
+      "id" : "b2",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "1. Observations",
+      "translation" : "1. Observations",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 69,
+        "w" : 340,
+        "x" : 516,
+        "y" : 139
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 625,
+        "x" : 375,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#1C2A3F",
+      "fontPt" : 17.16350496838302,
+      "hasLeftIcon" : false,
+      "id" : "b3",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 2,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "2. Sensitivity analysis All rows use identical seeds and held-out data.",
+      "translation" : "2. Sensitivity analysis All rows use identical seeds and held-out data.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 71,
+        "w" : 356,
+        "x" : 39,
+        "y" : 179
+      },
+      "clearance" : {
+        "h" : 264,
+        "w" : 515,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#1A273C",
+      "fontPt" : 17.16350496838302,
+      "hasLeftIcon" : false,
+      "id" : "b4",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 2,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "We evaluate the estimator under non-uniform sampling. The signal is reconstructed from inter-",
+      "translation" : "We evaluate the estimator under non-uniform sampling. The signal is reconstructed from inter-",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 33,
+        "w" : 305,
+        "x" : 516,
+        "y" : 217
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 605,
+        "x" : 395,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 18.06684733514002,
+      "hasLeftIcon" : false,
+      "id" : "b5",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "The lower bound is tight only in the limit.",
+      "translation" : "The lower bound is tight only in the limit.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 31,
+        "w" : 346,
+        "x" : 39,
+        "y" : 259
+      },
+      "clearance" : {
+        "h" : 304,
+        "w" : 518,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#1B293E",
+      "fontPt" : 14.453477868112016,
+      "hasLeftIcon" : false,
+      "id" : "b6",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "mittent measurements, with no future samples.",
+      "translation" : "mittent measurements, with no future samples.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 38,
+        "w" : 340,
+        "x" : 517,
+        "y" : 253
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 616,
+        "x" : 384,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 18.06684733514002,
+      "hasLeftIcon" : false,
+      "id" : "b7",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "We report paired differences in absolute error.",
+      "translation" : "We report paired differences in absolute error.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 31,
+        "w" : 344,
+        "x" : 39,
+        "y" : 297
+      },
+      "clearance" : {
+        "h" : 718,
+        "w" : 1000,
+        "x" : 0,
+        "y" : 282
+      },
+      "concise" : false,
+      "fgHex" : "#18263B",
+      "fontPt" : 17.16350496838302,
+      "hasLeftIcon" : false,
+      "id" : "b8",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "In the high-noise regime the estimate is biased.",
+      "translation" : "In the high-noise regime the estimate is biased.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 42,
+        "w" : 378,
+        "x" : 39,
+        "y" : 349
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 525,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 18.583042973286876,
+      "hasLeftIcon" : false,
+      "id" : "b9",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "For every index i € {1, ..., n} we define a weight.",
+      "translation" : "For every index i € {1, ..., n} we define a weight.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 30,
+        "w" : 89,
+        "x" : 526,
+        "y" : 350
+      },
+      "clearance" : {
+        "h" : 53,
+        "w" : 275,
+        "x" : 415,
+        "y" : 336
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 16.677089847821556,
+      "hasLeftIcon" : false,
+      "id" : "b10",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "Estimator",
+      "translation" : "Estimator",
+      "weight" : "bold"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 31,
+        "w" : 39,
+        "x" : 692,
+        "y" : 349
+      },
+      "clearance" : {
+        "h" : 53,
+        "w" : 170,
+        "x" : 613,
+        "y" : 336
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 16.677089847821556,
+      "hasLeftIcon" : false,
+      "id" : "b11",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "Bias",
+      "translation" : "Bias",
+      "weight" : "bold"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 28,
+        "w" : 52,
+        "x" : 783,
+        "y" : 351
+      },
+      "clearance" : {
+        "h" : 53,
+        "w" : 159,
+        "x" : 731,
+        "y" : 336
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 15.565283857966785,
+      "hasLeftIcon" : false,
+      "id" : "b12",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "Error",
+      "translation" : "Error",
+      "weight" : "bold"
+    },
+    {
+      "align" : "trailing",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 31,
+        "w" : 49,
+        "x" : 891,
+        "y" : 349
+      },
+      "clearance" : {
+        "h" : 53,
+        "w" : 165,
+        "x" : 835,
+        "y" : 336
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 16.677089847821556,
+      "hasLeftIcon" : false,
+      "id" : "b13",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "Rank",
+      "translation" : "Rank",
+      "weight" : "bold"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 39,
+        "w" : 109,
+        "x" : 200,
+        "y" : 416
+      },
+      "clearance" : {
+        "h" : 458,
+        "w" : 525,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 23.007577014545657,
+      "hasLeftIcon" : false,
+      "id" : "b14",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "exp(-ßd;?)",
+      "translation" : "exp(-ßd;?)",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 33,
+        "w" : 66,
+        "x" : 526,
+        "y" : 414
+      },
+      "clearance" : {
+        "h" : 603,
+        "w" : 383,
+        "x" : 308,
+        "y" : 397
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 16.677089847821556,
+      "hasLeftIcon" : false,
+      "id" : "b15",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "Uniform",
+      "translation" : "Uniform",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 32,
+        "w" : 49,
+        "x" : 690,
+        "y" : 417
+      },
+      "clearance" : {
+        "h" : 603,
+        "w" : 192,
+        "x" : 591,
+        "y" : 397
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 15.565283857966785,
+      "hasLeftIcon" : false,
+      "id" : "b16",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "-0.07",
+      "translation" : "-0.07",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 35,
+        "w" : 45,
+        "x" : 782,
+        "y" : 417
+      },
+      "clearance" : {
+        "h" : 603,
+        "w" : 152,
+        "x" : 738,
+        "y" : 397
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 16.677089847821556,
+      "hasLeftIcon" : false,
+      "id" : "b17",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "0.312",
+      "translation" : "0.312",
+      "weight" : "regular"
+    },
+    {
+      "align" : "trailing",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 24,
+        "w" : 12,
+        "x" : 891,
+        "y" : 425
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 174,
+        "x" : 826,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 16.677089847821556,
+      "hasLeftIcon" : false,
+      "id" : "b18",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "3",
+      "translation" : "3",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 31,
+        "w" : 47,
+        "x" : 100,
+        "y" : 458
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 154,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 20.012507817385867,
+      "hasLeftIcon" : false,
+      "id" : "b19",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "W¡ =",
+      "translation" : "W¡ =",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 35,
+        "w" : 26,
+        "x" : 433,
+        "y" : 455
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 644,
+        "x" : 356,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#19273C",
+      "fontPt" : 16.813229356783363,
+      "hasLeftIcon" : false,
+      "id" : "b20",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "(7)",
+      "translation" : "(7)",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 44,
+        "w" : 152,
+        "x" : 167,
+        "y" : 479
+      },
+      "clearance" : {
+        "h" : 534,
+        "w" : 524,
+        "x" : 0,
+        "y" : 466
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 23.007577014545657,
+      "hasLeftIcon" : false,
+      "id" : "b21",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "Ei exp(-ßdj 2)",
+      "translation" : "Ei exp(-ßdj 2)",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 39,
+        "w" : 71,
+        "x" : 523,
+        "y" : 481
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 373,
+        "x" : 318,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 17.16350496838302,
+      "hasLeftIcon" : false,
+      "id" : "b22",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "Adaptive",
+      "translation" : "Adaptive",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 35,
+        "w" : 51,
+        "x" : 689,
+        "y" : 483
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 190,
+        "x" : 593,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#19273C",
+      "fontPt" : 12.229865888402474,
+      "hasLeftIcon" : false,
+      "id" : "b23",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "+0.02",
+      "translation" : "+0.02",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 38,
+        "w" : 48,
+        "x" : 779,
+        "y" : 483
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 153,
+        "x" : 738,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 15.565283857966785,
+      "hasLeftIcon" : false,
+      "id" : "b24",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "0.214",
+      "translation" : "0.214",
+      "weight" : "regular"
+    },
+    {
+      "align" : "trailing",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 28,
+        "w" : 10,
+        "x" : 891,
+        "y" : 488
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 173,
+        "x" : 827,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#1A273C",
+      "fontPt" : 12.229865888402474,
+      "hasLeftIcon" : false,
+      "id" : "b25",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "1",
+      "translation" : "1",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 31,
+        "w" : 355,
+        "x" : 39,
+        "y" : 554
+      },
+      "clearance" : {
+        "h" : 602,
+        "w" : 524,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 16.677089847821556,
+      "hasLeftIcon" : false,
+      "id" : "b26",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "The denominator contains all valid observations.",
+      "translation" : "The denominator contains all valid observations.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 38,
+        "w" : 74,
+        "x" : 523,
+        "y" : 547
+      },
+      "clearance" : {
+        "h" : 606,
+        "w" : 298,
+        "x" : 393,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 17.788895837676325,
+      "hasLeftIcon" : false,
+      "id" : "b27",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "Trimmed",
+      "translation" : "Trimmed",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 33,
+        "w" : 51,
+        "x" : 689,
+        "y" : 554
+      },
+      "clearance" : {
+        "h" : 606,
+        "w" : 186,
+        "x" : 597,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 15.565283857966785,
+      "hasLeftIcon" : false,
+      "id" : "b28",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "-0.03",
+      "translation" : "-0.03",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 36,
+        "w" : 48,
+        "x" : 780,
+        "y" : 551
+      },
+      "clearance" : {
+        "h" : 606,
+        "w" : 153,
+        "x" : 738,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 16.677089847821556,
+      "hasLeftIcon" : false,
+      "id" : "b29",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "0.216",
+      "translation" : "0.216",
+      "weight" : "regular"
+    },
+    {
+      "align" : "trailing",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 26,
+        "w" : 12,
+        "x" : 891,
+        "y" : 554
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 173,
+        "x" : 827,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 11.118059898547704,
+      "hasLeftIcon" : false,
+      "id" : "b30",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "2",
+      "translation" : "2",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 71,
+        "w" : 344,
+        "x" : 39,
+        "y" : 594
+      },
+      "clearance" : {
+        "h" : 420,
+        "w" : 516,
+        "x" : 0,
+        "y" : 580
+      },
+      "concise" : true,
+      "fgHex" : "#19273C",
+      "fontPt" : 18.06684733514002,
+      "hasLeftIcon" : false,
+      "id" : "b31",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 2,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "We exclude missing intervals before estimating the scale and keep the endpoint fixed.",
+      "translation" : "We exclude missing intervals before estimating the scale and keep the endpoint fixed.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 33,
+        "w" : 295,
+        "x" : 517,
+        "y" : 646
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 644,
+        "x" : 356,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#1E2C41",
+      "fontPt" : 16.677089847821556,
+      "hasLeftIcon" : false,
+      "id" : "b32",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "Table 2. Estimates after bias correction.",
+      "translation" : "Table 2. Estimates after bias correction.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 32,
+        "w" : 329,
+        "x" : 39,
+        "y" : 672
+      },
+      "clearance" : {
+        "h" : 341,
+        "w" : 519,
+        "x" : 0,
+        "y" : 659
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 17.16350496838302,
+      "hasLeftIcon" : false,
+      "id" : "b33",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "The stopping rule is shared across both folds.",
+      "translation" : "The stopping rule is shared across both folds.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 34,
+        "w" : 266,
+        "x" : 517,
+        "y" : 684
+      },
+      "clearance" : {
+        "h" : 325,
+        "w" : 632,
+        "x" : 368,
+        "y" : 675
+      },
+      "concise" : true,
+      "fgHex" : "#19273C",
+      "fontPt" : 16.677089847821556,
+      "hasLeftIcon" : false,
+      "id" : "b34",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "A smaller error indicates a better fit.",
+      "translation" : "A smaller error indicates a better fit.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 28,
+        "w" : 333,
+        "x" : 39,
+        "y" : 712
+      },
+      "clearance" : {
+        "h" : 302,
+        "w" : 517,
+        "x" : 0,
+        "y" : 698
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 17.16350496838302,
+      "hasLeftIcon" : false,
+      "id" : "b35",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "See Appendix B for the full proof and bounds.",
+      "translation" : "See Appendix B for the full proof and bounds.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 33,
+        "w" : 305,
+        "x" : 517,
+        "y" : 724
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 629,
+        "x" : 371,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 21.124313807240636,
+      "hasLeftIcon" : false,
+      "id" : "b36",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "Differences below 0.005 are inconclusive.",
+      "translation" : "Differences below 0.005 are inconclusive.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 21,
+        "w" : 257,
+        "x" : 41,
+        "y" : 894
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 932,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#212F43",
+      "fontPt" : 13.550135501355015,
+      "hasLeftIcon" : false,
+      "id" : "b37",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "* The last sample is never used for calibration.",
+      "translation" : "* The last sample is never used for calibration.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "trailing",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 33,
+        "w" : 22,
+        "x" : 932,
+        "y" : 889
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 703,
+        "x" : 297,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#202D42",
+      "fontPt" : 13.341671878257243,
+      "hasLeftIcon" : false,
+      "id" : "b38",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "42",
+      "translation" : "42",
+      "weight" : "regular"
+    }
+  ],
+  "canvas" : {
+    "height" : 640,
+    "width" : 1040
+  },
+  "canvasBgHex" : "#FEFEFE",
+  "mode" : "local_ocr_preview",
+  "theme" : "light",
+  "version" : 1
+}

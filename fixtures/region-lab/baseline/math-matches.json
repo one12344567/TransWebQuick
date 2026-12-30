@@ -1,0 +1,165 @@
+[
+  {
+    "id": "math-1",
+    "match": "b1",
+    "centerPx": 1.42,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "math-2",
+    "match": "b2",
+    "centerPx": 1.43,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "math-3",
+    "match": null
+  },
+  {
+    "id": "math-4",
+    "match": "b4",
+    "centerPx": 1.26,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "math-5",
+    "match": "b5",
+    "centerPx": 1.7,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "math-6",
+    "match": null
+  },
+  {
+    "id": "math-7",
+    "match": "b7",
+    "centerPx": 1.78,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "math-8",
+    "match": "b8",
+    "centerPx": 3.3,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "math-9",
+    "match": null
+  },
+  {
+    "id": "math-10",
+    "match": "b10",
+    "centerPx": 1.65,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "math-11",
+    "match": "b11",
+    "centerPx": 0.91,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "math-12",
+    "match": null
+  },
+  {
+    "id": "math-13",
+    "match": "b13",
+    "centerPx": 1.8,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "math-14",
+    "match": "b14",
+    "centerPx": 2.37,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "math-15",
+    "match": null
+  },
+  {
+    "id": "math-16",
+    "match": "b16",
+    "centerPx": 1.95,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "math-17",
+    "match": "b17",
+    "centerPx": 2.86,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "math-18",
+    "match": null
+  },
+  {
+    "id": "math-19",
+    "match": "b19",
+    "centerPx": 2.72,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "math-20",
+    "match": "b20",
+    "centerPx": 1.38,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "math-21",
+    "match": null
+  },
+  {
+    "id": "math-22",
+    "match": "b22",
+    "centerPx": 0.56,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "math-23",
+    "match": "b24",
+    "centerPx": 2.34,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "math-24",
+    "match": null
+  },
+  {
+    "id": "math-25",
+    "match": null
+  },
+  {
+    "id": "math-26",
+    "match": null
+  },
+  {
+    "id": "math-27",
+    "match": null
+  },
+  {
+    "id": "math-28",
+    "match": "b27",
+    "centerPx": 2.69,
+    "angle": 0,
+    "deltaDeg": 0
+  }
+]

@@ -1,0 +1,49 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>划词与遮挡对照 · PressTrans</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf1f3;color:#173441;font:14px/1.65 system-ui,sans-serif}main{max-width:1080px;margin:24px auto;padding:0 16px;display:grid;grid-template-columns:285px 1fr;gap:22px}h1{font-size:22px;margin:16px 0 4px}
+aside{position:sticky;top:20px;align-self:start}a{color:#006860;text-underline-offset:4px}
+button{font:inherit;cursor:pointer;border:1px solid #ced9dd;border-radius:8px;padding:7px 12px;color:inherit;background:white}
+nav button{display:block;text-align:left;width:100%;margin-bottom:6px}
+[aria-pressed=true]{background:#105a56;color:white}p{margin:10px 0 16px;color:#526471}#paper{position:relative;max-width:680px;background:white;box-shadow:0 2px 14px #1a2e421a;align-self:start}
+img{display:block;width:100%}#target{position:absolute;background:#2a8be638;border-bottom:2px solid #208aea}
+#card{position:absolute;padding:10px 14px;border-radius:12px;background:white;box-shadow:0 3px 18px #11283325;border:1px solid #d3dedd;font-size:15px;line-height:1.5;max-width:95%}
+#card small{display:block;color:#59716d;font-size:12px;margin-top:3px}dialog{width:95vw;border:0;padding:18px;border-radius:12px}dialog button{float:right}dialog img{margin:12px auto;max-height:74vh;object-fit:contain}dialog::backdrop{background:#162636bb}
+@media(max-width:850px){main{display:block}aside{position:static}nav button{width:auto;display:inline-block}#card{font-size:12px;padding:4px 7px}#card small{font-size:10px}}
+</style>
+<main><aside><a href="index.html">← 回到测试集</a><h1>划词时，挡住了什么？</h1>
+<p>下方是 PressTrans 的交互提案，展示预写译文。切换词句，观察浮窗大小与落点。</p>
+<nav id="nav"></nav><p id="reason"></p>
+<button id="original">查看豆包实测截图</button>
+<p><a href="operator.pdf">可选文字 PDF</a>　<a href="operator.png">同版位图</a></p>
+<p>原始截图由用户提供。提案使用重新编排的样张，不能直接比较截图像素面积。</p>
+</aside>
+<div id="paper"><img src="operator.png" alt="含检测器、网格采样图及词义对照的论文样张"><div id="target"></div><div id="card"></div></div></main>
+<dialog><button onclick="this.parentElement.close()">关闭</button><strong>豆包 · 用户实测</strong><img id="proof" alt="豆包实测浮窗"></dialog>
+<script>
+const cases=[
+['单词 · aforementioned',2,[142,151,102,18],[476,144,172],'上述的；前述的','','只给词义，保留选中行和下方图表。无需常驻追问框。'],
+['术语 · grid sample',4,[287,264,94,21],[370,175,203],'网格采样','图中算子 · grid_sample','让出两端箭头和下方代码。补一条判断依据，保留可检索的 API 名称。'],
+['句子 · frozen detector',3,[41,451,593,40],[153,342,395],'可通过已有且权重冻结的目标检测器框架反向传播，使用常规目标检测损失训练 AsyncBEV。','','保留原句和下一行，译文按内容增高。冻结的是检测器权重，梯度仍可通过。'],
+['反例 · grid sample',4,[382,623,79,18],[381,552,186],'网格示例','版式设计语境','这里谈版式样例，不能把全局词典中的每个 sample 都翻成“采样”。此项为新增对照，豆包截图仅对应图中算子。'],
+['仅查看原图',1,null,null,'','','点击下方按钮回看划词工具栏。打开 PDF 可实际拖选，位图用于系统截图识别。']]
+const $=id=>document.getElementById(id)
+let selected=0
+function show(i){
+ selected=i
+ let [,ref,box,card,word,note,why]=cases[i]
+ for(const [j,b] of [...$('nav').children].entries())b.setAttribute('aria-pressed',j===i)
+ $('reason').textContent=why;$('proof').src='reference/doubao-'+ref+'.png'
+ $('target').hidden=$('card').hidden=!box
+ if(!box)return
+ for(const [el,[x,y,w,h]] of [[$('target'),box],[$('card'),card]]){
+   el.style.left=x/6.8+'%';el.style.top=y/7.84+'%';el.style.width=w/6.8+'%';el.style.height=h?h/7.84+'%':'auto'
+ }
+ $('card').textContent=word
+ if(note){const a=document.createElement('small');a.textContent=note;$('card').append(a)}
+}
+cases.forEach(([name],i)=>{let b=document.createElement('button');b.textContent=name;b.onclick=()=>show(i);$('nav').append(b)})
+$('original').onclick=()=>document.querySelector('dialog').showModal()
+document.onkeydown=e=>{if(!document.querySelector('dialog').open&&e.key==='ArrowRight')show((selected+1)%cases.length)}
+show(1)
+</script></html>

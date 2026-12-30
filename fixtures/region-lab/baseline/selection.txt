@@ -1,0 +1,27 @@
+aforementioned => exact ["aforementioned"]
+a. 上述的, 前述的
+
+aforementioned /ә'fɒ:.menʃәnd/
+[法] 前面提到过的, 前述的
+grid sample => components ["grid", "sample"]
+grid
+n. 格子, 栅格
+[计] 网格
+
+sample
+n. 样品, 范例, 样本
+vt. 抽样, 尝试
+[计] 示例, 字样
+grid_sample => components ["grid", "sample"]
+grid
+n. 格子, 栅格
+[计] 网格
+
+sample
+n. 样品, 范例, 样本
+vt. 抽样, 尝试
+[计] 示例, 字样
+AsyncBEV can be trained by back-propagating through an existing frozen object detector framework, using the regular object detection losses. => components ["can", "trained", "by", "through", "existing"]
+The confidence interval is narrow, but the estimate is still biased. => components ["confidence interval", "narrow", "but", "estimate", "still"]
+second bank context includes river: false includes credit: true
+1001 scalars accepted: false

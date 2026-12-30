@@ -1,0 +1,524 @@
+{
+  "bgUniformity" : 1,
+  "blocks" : [
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 13,
+        "w" : 295,
+        "x" : 60,
+        "y" : 33
+      },
+      "clearance" : {
+        "h" : 56,
+        "w" : 826,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#1A7A74",
+      "fontPt" : 8.5,
+      "hasLeftIcon" : false,
+      "id" : "b1",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "READING TEST \/ COMPUTER VISION",
+      "translation" : "READING TEST \/ COMPUTER VISION",
+      "weight" : "regular"
+    },
+    {
+      "align" : "trailing",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 13,
+        "w" : 70,
+        "x" : 829,
+        "y" : 33
+      },
+      "clearance" : {
+        "h" : 56,
+        "w" : 642,
+        "x" : 358,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#207E77",
+      "fontPt" : 9.213675213675213,
+      "hasLeftIcon" : false,
+      "id" : "b2",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "CASE 01",
+      "translation" : "CASE 01",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 35,
+        "w" : 598,
+        "x" : 62,
+        "y" : 87
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 1000,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : false,
+      "fgHex" : "#162936",
+      "fontPt" : 21.77777777777778,
+      "hasLeftIcon" : false,
+      "id" : "b3",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "heading",
+      "source" : "Alignment with a frozen detector",
+      "styledSource" : "Alignment with a **frozen **detector",
+      "translation" : "Alignment with a frozen detector",
+      "weight" : "semibold"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FDFEFE",
+      "box" : {
+        "h" : 73,
+        "w" : 873,
+        "x" : 62,
+        "y" : 141
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 1000,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : false,
+      "fgHex" : "#1E303D",
+      "fontPt" : 14.972222222222223,
+      "hasLeftIcon" : false,
+      "id" : "b4",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 3,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "We compare two designs for processing asynchronous observations. The token-based design tracks points, while the grid-based design aligns a dense feature map. The choice of operator depends on the aforementioned detector architecture.",
+      "translation" : "We compare two designs for processing asynchronous observations. The token-based design tracks points, while the grid-based design aligns a dense feature map. The choice of operator depends on the aforementioned detector architecture.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#E9F2F2",
+      "box" : {
+        "h" : 19,
+        "w" : 339,
+        "x" : 85,
+        "y" : 263
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 1000,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#172A37",
+      "fontPt" : 10.000000000000002,
+      "hasLeftIcon" : false,
+      "id" : "b5",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "A \/ Grid-based 3D object detector",
+      "translation" : "A \/ Grid-based 3D object detector",
+      "weight" : "regular"
+    },
+    {
+      "align" : "center",
+      "angleDeg" : 0,
+      "bgHex" : "#BAD6F0",
+      "box" : {
+        "h" : 22,
+        "w" : 134,
+        "x" : 424,
+        "y" : 340
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 192,
+        "x" : 399,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#162936",
+      "fontPt" : 15.652777777777779,
+      "hasLeftIcon" : false,
+      "id" : "b6",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "button",
+      "source" : "grid sample",
+      "translation" : "grid sample",
+      "weight" : "medium"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#E9F2F2",
+      "box" : {
+        "h" : 18,
+        "w" : 113,
+        "x" : 100,
+        "y" : 416
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 411,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#1D2F3C",
+      "fontPt" : 11.569444444444443,
+      "hasLeftIcon" : false,
+      "id" : "b7",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "Input features",
+      "translation" : "Input features",
+      "weight" : "regular"
+    },
+    {
+      "align" : "center",
+      "angleDeg" : 0,
+      "bgHex" : "#E9F2F2",
+      "box" : {
+        "h" : 22,
+        "w" : 146,
+        "x" : 414,
+        "y" : 416
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 525,
+        "x" : 217,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#172A37",
+      "fontPt" : 14.291666666666666,
+      "hasLeftIcon" : false,
+      "id" : "b8",
+      "isCodeIdentifier" : true,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "grid_sample",
+      "translation" : "grid_sample",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#E9F2F2",
+      "box" : {
+        "h" : 18,
+        "w" : 129,
+        "x" : 744,
+        "y" : 417
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 436,
+        "x" : 564,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#20323E",
+      "fontPt" : 11.569444444444443,
+      "hasLeftIcon" : false,
+      "id" : "b9",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "Aligned features",
+      "translation" : "Aligned features",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 21,
+        "w" : 807,
+        "x" : 62,
+        "y" : 485
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 1000,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : false,
+      "fgHex" : "#516A80",
+      "fontPt" : 14.291666666666666,
+      "hasLeftIcon" : false,
+      "id" : "b10",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "Figure 1. The operator samples the input features at coordinates given by a reterence grid.",
+      "translation" : "Figure 1. The operator samples the input features at coordinates given by a reterence grid.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 19,
+        "w" : 189,
+        "x" : 62,
+        "y" : 543
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 1000,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#0A716A",
+      "fontPt" : 13.61111111111111,
+      "hasLeftIcon" : false,
+      "id" : "b11",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "Training objective",
+      "translation" : "Training objective",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 48,
+        "w" : 844,
+        "x" : 62,
+        "y" : 581
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 1000,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : false,
+      "fgHex" : "#1A2D39",
+      "fontPt" : 14.972222222222223,
+      "hasLeftIcon" : false,
+      "id" : "b12",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 2,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "AsyncBEV can be trained by back-propagating through an existing frozen object detector framework, using the regular object detection losses.",
+      "translation" : "AsyncBEV can be trained by back-propagating through an existing frozen object detector framework, using the regular object detection losses.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 49,
+        "w" : 839,
+        "x" : 62,
+        "y" : 658
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 1000,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : false,
+      "fgHex" : "#182B38",
+      "fontPt" : 14.972222222222223,
+      "hasLeftIcon" : false,
+      "id" : "b13",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 2,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "The detector weights remain fixed. Gradients still pass through the detector to update the alignment module. Do not confuse a frozen parameter with a blocked gradient.",
+      "translation" : "The detector weights remain fixed. Gradients still pass through the detector to update the alignment module. Do not confuse a frozen parameter with a blocked gradient.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 22,
+        "w" : 175,
+        "x" : 63,
+        "y" : 757
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 1000,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#076F68",
+      "fontPt" : 14.291666666666666,
+      "hasLeftIcon" : false,
+      "id" : "b14",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "Control example",
+      "translation" : "Control example",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 48,
+        "w" : 848,
+        "x" : 62,
+        "y" : 798
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 1000,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : false,
+      "fgHex" : "#20323E",
+      "fontPt" : 14.972222222222223,
+      "hasLeftIcon" : false,
+      "id" : "b15",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 2,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "In the design handbook, each page shows a different grid sample. Here the phrase denotes an example of a page layout, without any operation on tensor coordinates.",
+      "translation" : "In the design handbook, each page shows a different grid sample. Here the phrase denotes an example of a page layout, without any operation on tensor coordinates.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 21,
+        "w" : 315,
+        "x" : 60,
+        "y" : 936
+      },
+      "clearance" : {
+        "h" : 79,
+        "w" : 910,
+        "x" : 0,
+        "y" : 921
+      },
+      "concise" : true,
+      "fgHex" : "#26817B",
+      "fontPt" : 8,
+      "hasLeftIcon" : false,
+      "id" : "b16",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "SELECTION \/ OPERATOR \/ CONTEXT",
+      "translation" : "SELECTION \/ OPERATOR \/ CONTEXT",
+      "weight" : "bold"
+    },
+    {
+      "align" : "trailing",
+      "angleDeg" : 0,
+      "bgHex" : "#FDFEFE",
+      "box" : {
+        "h" : 13,
+        "w" : 18,
+        "x" : 911,
+        "y" : 940
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 625,
+        "x" : 375,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#157770",
+      "fontPt" : 9.213675213675213,
+      "hasLeftIcon" : false,
+      "id" : "b17",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "01",
+      "translation" : "01",
+      "weight" : "regular"
+    }
+  ],
+  "canvas" : {
+    "height" : 784,
+    "width" : 680
+  },
+  "canvasBgHex" : "#FFFFFF",
+  "mode" : "local_ocr_preview",
+  "theme" : "light",
+  "version" : 1
+}

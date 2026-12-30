@@ -1,0 +1,1029 @@
+{
+  "caseID": "syn01-singlecol-rich-prose",
+  "widthPt": 760,
+  "heightPt": 460,
+  "scale": 2,
+  "blocks": [
+    {
+      "id": "b1",
+      "text": "Unified Layout Engine Overview",
+      "mode": "flow",
+      "styleGroupID": "sg_h1",
+      "fontPt": 22,
+      "fontWeight": "bold",
+      "colorRGB": [
+        15,
+        23,
+        42
+      ],
+      "family": "serif",
+      "translation": "基于统一排版引擎的富文本还原",
+      "rectPt": {
+        "x": 48,
+        "y": 36,
+        "width": 664,
+        "height": 27
+      },
+      "words": [
+        {
+          "text": "Unified",
+          "rectPt": {
+            "x": 48,
+            "y": 36,
+            "width": 74.546875,
+            "height": 26
+          },
+          "fontPt": 22,
+          "fontWeight": "bold",
+          "colorRGB": [
+            15,
+            23,
+            42
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Layout",
+          "rectPt": {
+            "x": 128.640625,
+            "y": 36,
+            "width": 71.34375,
+            "height": 26
+          },
+          "fontPt": 22,
+          "fontWeight": "bold",
+          "colorRGB": [
+            15,
+            23,
+            42
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Engine",
+          "rectPt": {
+            "x": 206.078125,
+            "y": 36,
+            "width": 72.109375,
+            "height": 26
+          },
+          "fontPt": 22,
+          "fontWeight": "bold",
+          "colorRGB": [
+            15,
+            23,
+            42
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Overview",
+          "rectPt": {
+            "x": 284.296875,
+            "y": 36,
+            "width": 97.40625,
+            "height": 26
+          },
+          "fontPt": 22,
+          "fontWeight": "bold",
+          "colorRGB": [
+            15,
+            23,
+            42
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    },
+    {
+      "id": "b2",
+      "text": "Run npm install to set up the token-based detector and enable the core validator in your release pipeline.",
+      "mode": "flow",
+      "styleGroupID": "sg_body",
+      "fontPt": 14,
+      "fontWeight": "regular",
+      "colorRGB": [
+        30,
+        41,
+        59
+      ],
+      "family": "serif",
+      "translation": "运行 npm install 安装依赖，并在发布流水线中启用核心校验器。",
+      "rectPt": {
+        "x": 48,
+        "y": 79,
+        "width": 664,
+        "height": 47.1875
+      },
+      "words": [
+        {
+          "text": "Run",
+          "rectPt": {
+            "x": 48,
+            "y": 83,
+            "width": 25.171875,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "npm",
+          "rectPt": {
+            "x": 82.0625,
+            "y": 84,
+            "width": 23.484375,
+            "height": 15
+          },
+          "fontPt": 13,
+          "fontWeight": "regular",
+          "colorRGB": [
+            15,
+            23,
+            42
+          ],
+          "family": "mono",
+          "highlightRGB": [
+            241,
+            245,
+            249
+          ],
+          "isCode": true
+        },
+        {
+          "text": "install",
+          "rectPt": {
+            "x": 113.359375,
+            "y": 84,
+            "width": 54.796875,
+            "height": 15
+          },
+          "fontPt": 13,
+          "fontWeight": "regular",
+          "colorRGB": [
+            15,
+            23,
+            42
+          ],
+          "family": "mono",
+          "highlightRGB": [
+            241,
+            245,
+            249
+          ],
+          "isCode": true
+        },
+        {
+          "text": "to",
+          "rectPt": {
+            "x": 177.046875,
+            "y": 83,
+            "width": 12.453125,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "set",
+          "rectPt": {
+            "x": 193.375,
+            "y": 83,
+            "width": 18.953125,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "up",
+          "rectPt": {
+            "x": 216.203125,
+            "y": 83,
+            "width": 16.09375,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "the",
+          "rectPt": {
+            "x": 236.171875,
+            "y": 83,
+            "width": 19.734375,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "token-based",
+          "rectPt": {
+            "x": 263.796875,
+            "y": 83,
+            "width": 79.109375,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            113,
+            63,
+            18
+          ],
+          "family": "serif",
+          "highlightRGB": [
+            254,
+            240,
+            138
+          ],
+          "isCode": false
+        },
+        {
+          "text": "detector",
+          "rectPt": {
+            "x": 350.796875,
+            "y": 83,
+            "width": 52.390625,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "and",
+          "rectPt": {
+            "x": 407.0625,
+            "y": 83,
+            "width": 23.609375,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "enable",
+          "rectPt": {
+            "x": 434.546875,
+            "y": 83,
+            "width": 41.765625,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "the",
+          "rectPt": {
+            "x": 480.1875,
+            "y": 83,
+            "width": 19.734375,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "core",
+          "rectPt": {
+            "x": 503.8125,
+            "y": 82,
+            "width": 29.828125,
+            "height": 17
+          },
+          "fontPt": 14,
+          "fontWeight": "bold",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "validator",
+          "rectPt": {
+            "x": 537.515625,
+            "y": 82,
+            "width": 58.078125,
+            "height": 17
+          },
+          "fontPt": 14,
+          "fontWeight": "bold",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "in",
+          "rectPt": {
+            "x": 599.484375,
+            "y": 83,
+            "width": 10.90625,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "your",
+          "rectPt": {
+            "x": 614.265625,
+            "y": 83,
+            "width": 27.5,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "release",
+          "rectPt": {
+            "x": 645.640625,
+            "y": 83,
+            "width": 44.59375,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "pipeline.",
+          "rectPt": {
+            "x": 48,
+            "y": 106.09375,
+            "width": 52.640625,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    },
+    {
+      "id": "b3",
+      "text": "Use --max-time to enforce the timeout budget, or inspect the API Reference for details.",
+      "mode": "flow",
+      "styleGroupID": "sg_body",
+      "fontPt": 14,
+      "fontWeight": "regular",
+      "colorRGB": [
+        30,
+        41,
+        59
+      ],
+      "family": "serif",
+      "translation": "请使用 --max-time 30 参数限制单次请求超时，详情参见文档链接。",
+      "rectPt": {
+        "x": 48,
+        "y": 140.1875,
+        "width": 664,
+        "height": 24.09375
+      },
+      "words": [
+        {
+          "text": "Use",
+          "rectPt": {
+            "x": 48,
+            "y": 144.1875,
+            "width": 24.640625,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "--max-time",
+          "rectPt": {
+            "x": 81.53125,
+            "y": 145.1875,
+            "width": 78.28125,
+            "height": 15
+          },
+          "fontPt": 13,
+          "fontWeight": "regular",
+          "colorRGB": [
+            15,
+            23,
+            42
+          ],
+          "family": "mono",
+          "highlightRGB": [
+            241,
+            245,
+            249
+          ],
+          "isCode": true
+        },
+        {
+          "text": "to",
+          "rectPt": {
+            "x": 168.703125,
+            "y": 144.1875,
+            "width": 12.453125,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "enforce",
+          "rectPt": {
+            "x": 185.03125,
+            "y": 144.1875,
+            "width": 46.953125,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "the",
+          "rectPt": {
+            "x": 235.859375,
+            "y": 144.1875,
+            "width": 19.71875,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "timeout",
+          "rectPt": {
+            "x": 259.453125,
+            "y": 144.1875,
+            "width": 47.234375,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "budget,",
+          "rectPt": {
+            "x": 310.5625,
+            "y": 144.1875,
+            "width": 48.25,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "or",
+          "rectPt": {
+            "x": 362.6875,
+            "y": 144.1875,
+            "width": 12.71875,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "inspect",
+          "rectPt": {
+            "x": 379.28125,
+            "y": 144.1875,
+            "width": 45.65625,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "the",
+          "rectPt": {
+            "x": 428.8125,
+            "y": 144.1875,
+            "width": 19.734375,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "API",
+          "rectPt": {
+            "x": 452.4375,
+            "y": 143.1875,
+            "width": 22.578125,
+            "height": 17
+          },
+          "fontPt": 14,
+          "fontWeight": "medium",
+          "colorRGB": [
+            37,
+            99,
+            235
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Reference",
+          "rectPt": {
+            "x": 478.890625,
+            "y": 143.1875,
+            "width": 65.90625,
+            "height": 17
+          },
+          "fontPt": 14,
+          "fontWeight": "medium",
+          "colorRGB": [
+            37,
+            99,
+            235
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "for",
+          "rectPt": {
+            "x": 548.6875,
+            "y": 144.1875,
+            "width": 16.84375,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "details.",
+          "rectPt": {
+            "x": 569.421875,
+            "y": 144.1875,
+            "width": 44.859375,
+            "height": 16
+          },
+          "fontPt": 14,
+          "fontWeight": "regular",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    },
+    {
+      "id": "b4",
+      "text": "Note: Inline highlights and monospace spans flow naturally with surrounding Chinese prose.",
+      "mode": "flow",
+      "styleGroupID": "sg_note",
+      "fontPt": 12,
+      "fontWeight": "regular",
+      "colorRGB": [
+        71,
+        85,
+        105
+      ],
+      "family": "serif",
+      "translation": "注：所有行内强调与胶囊底色均随正文重排。",
+      "rectPt": {
+        "x": 48,
+        "y": 178.28125,
+        "width": 664,
+        "height": 18
+      },
+      "words": [
+        {
+          "text": "Note:",
+          "rectPt": {
+            "x": 48,
+            "y": 180.28125,
+            "width": 29.125,
+            "height": 14
+          },
+          "fontPt": 12,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Inline",
+          "rectPt": {
+            "x": 80.4375,
+            "y": 180.28125,
+            "width": 28.25,
+            "height": 14
+          },
+          "fontPt": 12,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "highlights",
+          "rectPt": {
+            "x": 112,
+            "y": 180.28125,
+            "width": 51.578125,
+            "height": 14
+          },
+          "fontPt": 12,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "and",
+          "rectPt": {
+            "x": 166.90625,
+            "y": 180.28125,
+            "width": 20.234375,
+            "height": 14
+          },
+          "fontPt": 12,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "monospace",
+          "rectPt": {
+            "x": 190.46875,
+            "y": 180.28125,
+            "width": 63.140625,
+            "height": 14
+          },
+          "fontPt": 12,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "spans",
+          "rectPt": {
+            "x": 256.9375,
+            "y": 180.28125,
+            "width": 32.25,
+            "height": 14
+          },
+          "fontPt": 12,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "flow",
+          "rectPt": {
+            "x": 292.5,
+            "y": 180.28125,
+            "width": 22.21875,
+            "height": 14
+          },
+          "fontPt": 12,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "naturally",
+          "rectPt": {
+            "x": 318.046875,
+            "y": 180.28125,
+            "width": 45.34375,
+            "height": 14
+          },
+          "fontPt": 12,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "with",
+          "rectPt": {
+            "x": 366.71875,
+            "y": 180.28125,
+            "width": 22.21875,
+            "height": 14
+          },
+          "fontPt": 12,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "surrounding",
+          "rectPt": {
+            "x": 392.265625,
+            "y": 180.28125,
+            "width": 64.03125,
+            "height": 14
+          },
+          "fontPt": 12,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Chinese",
+          "rectPt": {
+            "x": 459.609375,
+            "y": 180.28125,
+            "width": 43.578125,
+            "height": 14
+          },
+          "fontPt": 12,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "prose.",
+          "rectPt": {
+            "x": 506.515625,
+            "y": 180.28125,
+            "width": 33.578125,
+            "height": 14
+          },
+          "fontPt": 12,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    }
+  ],
+  "obstacles": []
+}

@@ -1,0 +1,162 @@
+[
+  {
+    "id": "feed1-1",
+    "match": "b1",
+    "centerPx": 5.72,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "feed1-2",
+    "match": null
+  },
+  {
+    "id": "feed1-3",
+    "match": "b3",
+    "centerPx": 2.57,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "feed1-4",
+    "match": "b4",
+    "centerPx": 2.94,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "feed1-5",
+    "match": null
+  },
+  {
+    "id": "feed1-6",
+    "match": "b6",
+    "centerPx": 2.23,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "feed1-7",
+    "match": "b7",
+    "centerPx": 2.92,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "feed1-8",
+    "match": null
+  },
+  {
+    "id": "feed1-9",
+    "match": "b9",
+    "centerPx": 2.52,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "feed1-10",
+    "match": "b10",
+    "centerPx": 2.52,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "feed1-11",
+    "match": null
+  },
+  {
+    "id": "feed1-12",
+    "match": "b12",
+    "centerPx": 0.23,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "feed1-13",
+    "match": "b13",
+    "centerPx": 1.15,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "feed1-14",
+    "match": "b14",
+    "centerPx": 8.74,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "feed1-15",
+    "match": "b15",
+    "centerPx": 2.49,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "feed1-16",
+    "match": "b16",
+    "centerPx": 1.53,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "feed1-17",
+    "match": "b17",
+    "centerPx": 6.39,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "feed1-18",
+    "match": "b18",
+    "centerPx": 3.91,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "feed1-19",
+    "match": "b19",
+    "centerPx": 1.2,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "feed1-20",
+    "match": "b20",
+    "centerPx": 17.21,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "feed1-21",
+    "match": "b21",
+    "centerPx": 2.35,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "feed1-22",
+    "match": null
+  },
+  {
+    "id": "feed1-23",
+    "match": "b23",
+    "centerPx": 9.28,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "feed1-24",
+    "match": "b24",
+    "centerPx": 2.97,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "feed1-25",
+    "match": "b25",
+    "centerPx": 1.02,
+    "angle": 0,
+    "deltaDeg": 0
+  }
+]

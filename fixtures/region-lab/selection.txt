@@ -1,0 +1,13 @@
+The confidence interval is narrow, but the estimate is still biased.
+
+A bank may charge a fee for an international transfer.
+A heron landed on the muddy bank of the river.
+
+Keep the original file name and do not delete the local copy.
+Only retry the failed job if the queue is empty.
+
+For every index i ∈ {1, …, n}, stop when ‖Δθ‖₂ ≤ 10⁻⁶.
+The observed temperature change was −0.012 ± 0.003 °C.
+Do not rename build_index or change the retry_after value.
+
+原始记录包含 12 个样本。The last measurement is missing.

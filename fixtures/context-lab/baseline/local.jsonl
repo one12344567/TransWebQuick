@@ -1,0 +1,25 @@
+{"classifyMS":81,"file":"coffee.png","labels":["tableware","spoon","cup"],"matched":true,"ocrMS":68,"target":"plate"}
+{"classifyMS":4,"file":"motorcycle_left.png","labels":["vehicle","motorcycle"],"matched":true,"ocrMS":49,"target":"plate"}
+{"classifyMS":4,"file":"rocket.jpg","labels":["rocket","vehicle"],"matched":true,"ocrMS":43,"target":"stage"}
+{"classifyMS":4,"file":"camera.png","labels":["tripod"],"matched":true,"ocrMS":49,"target":"shot"}
+{"classifyMS":5,"file":"chelsea.png","labels":["cat"],"matched":true,"ocrMS":29,"target":"coat"}
+{"classifyMS":19,"file":"operator.png","labels":[]}
+{"classifyMS":14,"file":"assets\/angles.png","labels":[]}
+{"classifyMS":8,"file":"assets\/editor.png","labels":[]}
+{"cases":16,"checks":"passed"}
+{"id":"blind-plate","input":{"after":"","before":"","sceneLabels":[],"selectedText":"plate"}}
+{"id":"coffee.png","input":{"after":"","before":"","sceneLabels":["tableware","spoon","cup"],"selectedText":"plate"}}
+{"id":"motorcycle_left.png","input":{"after":"","before":"","sceneLabels":["vehicle","motorcycle"],"selectedText":"plate"}}
+{"id":"blind-stage","input":{"after":"","before":"","sceneLabels":[],"selectedText":"stage"}}
+{"id":"rocket.jpg","input":{"after":"","before":"","sceneLabels":["rocket","vehicle"],"selectedText":"stage"}}
+{"id":"blind-shot","input":{"after":"","before":"","sceneLabels":[],"selectedText":"shot"}}
+{"id":"camera.png","input":{"after":"","before":"","sceneLabels":["tripod"],"selectedText":"shot"}}
+{"id":"blind-coat","input":{"after":"","before":"","sceneLabels":[],"selectedText":"coat"}}
+{"id":"chelsea.png","input":{"after":"","before":"","sceneLabels":["cat"],"selectedText":"coat"}}
+{"id":"bank-credit","input":{"after":" approved the mortgage. … … … … … … … … … … … … … … … … … … … … … … … … … … … … … … … … … … … … … … ","before":"🧭 The ","sceneLabels":[],"selectedText":"bank"}}
+{"id":"bank-river","input":{"after":" after crossing the stream.","before":" … … … … … … … … … … … … … … … … … … … … … … … … … … … … … … … … … … … … … They landed on the river ","sceneLabels":[],"selectedText":"bank"}}
+{"id":"operator","input":{"after":" at the projected BEV coordinates.","before":"3D detector: warp features using ","sceneLabels":[],"selectedText":"grid sample"}}
+{"id":"layout","input":{"after":" with the other example page layouts.","before":"In the typography handbook, compare this ","sceneLabels":[],"selectedText":"grid sample"}}
+{"id":"conflict","input":{"after":" after the play.","before":"The actors took a bow on the ","sceneLabels":["rocket"],"selectedText":"stage"}}
+{"id":"phrase","input":{"after":" to update only the upstream layer.","before":"Back-propagate through ","sceneLabels":[],"selectedText":"a frozen object detector"}}
+{"id":"paragraph","input":{"after":"","before":"","sceneLabels":[],"selectedText":"Do not update the detector.\n\nKeep grid_sample enabled even when the error falls below 0.05."}}

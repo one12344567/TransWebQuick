@@ -1,0 +1,14 @@
+{
+  "bgUniformity" : 0.7287853577371048,
+  "blocks" : [
+
+  ],
+  "canvas" : {
+    "height" : 640,
+    "width" : 1040
+  },
+  "canvasBgHex" : "#FFFFFF",
+  "mode" : "local_ocr_preview",
+  "theme" : "light",
+  "version" : 1
+}

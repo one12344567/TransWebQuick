@@ -1,0 +1,373 @@
+{
+  "bgUniformity" : 0.9183333333333333,
+  "blocks" : [
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 36,
+        "w" : 407,
+        "x" : 57,
+        "y" : 66
+      },
+      "clearance" : {
+        "h" : 119,
+        "w" : 1000,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 21.680216802168022,
+      "hasLeftIcon" : false,
+      "id" : "b1",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "heading",
+      "source" : "How to interpret a delayed observation",
+      "translation" : "How to interpret a delayed observation",
+      "weight" : "bold"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 34,
+        "w" : 731,
+        "x" : 55,
+        "y" : 174
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 956,
+        "x" : 44,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 19.873532068654022,
+      "hasLeftIcon" : true,
+      "id" : "b2",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "Record the start time before opening the observation window. Keep the original time zone.",
+      "translation" : "Record the start time before opening the observation window. Keep the original time zone.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 35,
+        "w" : 712,
+        "x" : 54,
+        "y" : 219
+      },
+      "clearance" : {
+        "h" : 271,
+        "w" : 956,
+        "x" : 44,
+        "y" : 0
+      },
+      "concise" : false,
+      "fgHex" : "#18263B",
+      "fontPt" : 19.873532068654022,
+      "hasLeftIcon" : false,
+      "id" : "b3",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "A timestamp attached to a result can refer to the end of a batch, even when the sampling",
+      "translation" : "A timestamp attached to a result can refer to the end of a batch, even when the sampling",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 35,
+        "w" : 721,
+        "x" : 54,
+        "y" : 262
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 956,
+        "x" : 44,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 15.356820234869016,
+      "hasLeftIcon" : true,
+      "id" : "b4",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "interval is short. The distinction matters whenever several records arrive simultaneously.",
+      "translation" : "interval is short. The distinction matters whenever several records arrive simultaneously.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 31,
+        "w" : 243,
+        "x" : 55,
+        "y" : 311
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 956,
+        "x" : 44,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 18.97018970189702,
+      "hasLeftIcon" : true,
+      "id" : "b5",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "Keep the raw trace for review.",
+      "translation" : "Keep the raw trace for review.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 34,
+        "w" : 717,
+        "x" : 55,
+        "y" : 429
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 956,
+        "x" : 44,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#19273C",
+      "fontPt" : 18.97018970189702,
+      "hasLeftIcon" : true,
+      "id" : "b6",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "Compare the two clocks before estimating the delay. Do not round to the nearest minute.",
+      "translation" : "Compare the two clocks before estimating the delay. Do not round to the nearest minute.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 39,
+        "w" : 711,
+        "x" : 55,
+        "y" : 472
+      },
+      "clearance" : {
+        "h" : 72,
+        "w" : 956,
+        "x" : 44,
+        "y" : 455
+      },
+      "concise" : false,
+      "fgHex" : "#18263B",
+      "fontPt" : 19.873532068654022,
+      "hasLeftIcon" : false,
+      "id" : "b7",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "A timestamp attached to a result can refer to the end of a batch, even when the sampling",
+      "translation" : "A timestamp attached to a result can refer to the end of a batch, even when the sampling",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 31,
+        "w" : 721,
+        "x" : 54,
+        "y" : 521
+      },
+      "clearance" : {
+        "h" : 500,
+        "w" : 956,
+        "x" : 44,
+        "y" : 500
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 16.260162601626018,
+      "hasLeftIcon" : true,
+      "id" : "b8",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "caption",
+      "source" : "interval is short. The distinction matters whenever several records arrive simultaneously.",
+      "translation" : "interval is short. The distinction matters whenever several records arrive simultaneously.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 31,
+        "w" : 243,
+        "x" : 55,
+        "y" : 566
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 956,
+        "x" : 44,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 19.873532068654022,
+      "hasLeftIcon" : true,
+      "id" : "b9",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "Keep the raw trace for review.",
+      "translation" : "Keep the raw trace for review.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 31,
+        "w" : 688,
+        "x" : 54,
+        "y" : 686
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 956,
+        "x" : 44,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 18.97018970189702,
+      "hasLeftIcon" : true,
+      "id" : "b10",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "Identify the last valid reading and retain its confidence interval in the final summary.",
+      "translation" : "Identify the last valid reading and retain its confidence interval in the final summary.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 76,
+        "w" : 721,
+        "x" : 54,
+        "y" : 731
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 956,
+        "x" : 44,
+        "y" : 0
+      },
+      "concise" : false,
+      "fgHex" : "#18263B",
+      "fontPt" : 19.873532068654022,
+      "hasLeftIcon" : false,
+      "id" : "b11",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 2,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "A timestamp attached to a result can refer to the end of a batch, even when the sampling interval is short. The distinction matters whenever several records arrive simultaneously.",
+      "translation" : "A timestamp attached to a result can refer to the end of a batch, even when the sampling interval is short. The distinction matters whenever several records arrive simultaneously.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 34,
+        "w" : 243,
+        "x" : 55,
+        "y" : 820
+      },
+      "clearance" : {
+        "h" : 198,
+        "w" : 956,
+        "x" : 44,
+        "y" : 802
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 19.873532068654022,
+      "hasLeftIcon" : true,
+      "id" : "b12",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "Keep the raw trace for review.",
+      "translation" : "Keep the raw trace for review.",
+      "weight" : "regular"
+    }
+  ],
+  "canvas" : {
+    "height" : 640,
+    "width" : 1040
+  },
+  "canvasBgHex" : "#FEFEFE",
+  "mode" : "local_ocr_preview",
+  "theme" : "light",
+  "version" : 1
+}

@@ -1,0 +1,666 @@
+{
+  "caseID": "syn05-ui-settings-icons",
+  "widthPt": 720,
+  "heightPt": 400,
+  "scale": 2,
+  "blocks": [
+    {
+      "id": "b1",
+      "text": "Privacy and Appearance",
+      "mode": "anchor",
+      "styleGroupID": "sg_title",
+      "fontPt": 17,
+      "fontWeight": "bold",
+      "colorRGB": [
+        24,
+        24,
+        27
+      ],
+      "family": "serif",
+      "translation": "隐私与外观设置",
+      "rectPt": {
+        "x": 63,
+        "y": 51,
+        "width": 594,
+        "height": 24
+      },
+      "words": [
+        {
+          "text": "Privacy",
+          "rectPt": {
+            "x": 63,
+            "y": 51,
+            "width": 58.984375,
+            "height": 24
+          },
+          "fontPt": 17,
+          "fontWeight": "bold",
+          "colorRGB": [
+            24,
+            24,
+            27
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "and",
+          "rectPt": {
+            "x": 127.625,
+            "y": 51,
+            "width": 29.859375,
+            "height": 24
+          },
+          "fontPt": 17,
+          "fontWeight": "bold",
+          "colorRGB": [
+            24,
+            24,
+            27
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Appearance",
+          "rectPt": {
+            "x": 163.125,
+            "y": 51,
+            "width": 96.515625,
+            "height": 24
+          },
+          "fontPt": 17,
+          "fontWeight": "bold",
+          "colorRGB": [
+            24,
+            24,
+            27
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    },
+    {
+      "id": "b2",
+      "text": "Enable Local Recognition",
+      "mode": "anchor",
+      "styleGroupID": "sg_row",
+      "fontPt": 14,
+      "fontWeight": "medium",
+      "colorRGB": [
+        30,
+        41,
+        59
+      ],
+      "family": "serif",
+      "translation": "启用本机离线识别",
+      "rectPt": {
+        "x": 95,
+        "y": 106,
+        "width": 169.265625,
+        "height": 20
+      },
+      "words": [
+        {
+          "text": "Enable",
+          "rectPt": {
+            "x": 95,
+            "y": 106,
+            "width": 44.78125,
+            "height": 20
+          },
+          "fontPt": 14,
+          "fontWeight": "medium",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Local",
+          "rectPt": {
+            "x": 144.421875,
+            "y": 106,
+            "width": 35.9375,
+            "height": 20
+          },
+          "fontPt": 14,
+          "fontWeight": "medium",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Recognition",
+          "rectPt": {
+            "x": 185,
+            "y": 106,
+            "width": 79.265625,
+            "height": 20
+          },
+          "fontPt": 14,
+          "fontWeight": "medium",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    },
+    {
+      "id": "b3",
+      "text": "Enable",
+      "mode": "anchor",
+      "styleGroupID": "sg_btn",
+      "fontPt": 13,
+      "fontWeight": "semibold",
+      "colorRGB": [
+        255,
+        255,
+        255
+      ],
+      "family": "serif",
+      "translation": "立即开启",
+      "rectPt": {
+        "x": 587.15625,
+        "y": 101,
+        "width": 69.84375,
+        "height": 30
+      },
+      "words": [
+        {
+          "text": "Enable",
+          "rectPt": {
+            "x": 601.15625,
+            "y": 107,
+            "width": 41.84375,
+            "height": 18
+          },
+          "fontPt": 13,
+          "fontWeight": "semibold",
+          "colorRGB": [
+            255,
+            255,
+            255
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    },
+    {
+      "id": "b4",
+      "text": "Preserve High-Contrast Borders",
+      "mode": "anchor",
+      "styleGroupID": "sg_row",
+      "fontPt": 14,
+      "fontWeight": "medium",
+      "colorRGB": [
+        30,
+        41,
+        59
+      ],
+      "family": "serif",
+      "translation": "保留高对比度边框",
+      "rectPt": {
+        "x": 95,
+        "y": 157,
+        "width": 214.875,
+        "height": 20
+      },
+      "words": [
+        {
+          "text": "Preserve",
+          "rectPt": {
+            "x": 95,
+            "y": 157,
+            "width": 57.515625,
+            "height": 20
+          },
+          "fontPt": 14,
+          "fontWeight": "medium",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "High-Contrast",
+          "rectPt": {
+            "x": 157.171875,
+            "y": 157,
+            "width": 96.109375,
+            "height": 20
+          },
+          "fontPt": 14,
+          "fontWeight": "medium",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Borders",
+          "rectPt": {
+            "x": 257.921875,
+            "y": 157,
+            "width": 51.953125,
+            "height": 20
+          },
+          "fontPt": 14,
+          "fontWeight": "medium",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    },
+    {
+      "id": "b5",
+      "text": "Reset",
+      "mode": "anchor",
+      "styleGroupID": "sg_btn",
+      "fontPt": 13,
+      "fontWeight": "semibold",
+      "colorRGB": [
+        255,
+        255,
+        255
+      ],
+      "family": "serif",
+      "translation": "恢复默认",
+      "rectPt": {
+        "x": 593.65625,
+        "y": 152,
+        "width": 63.34375,
+        "height": 30
+      },
+      "words": [
+        {
+          "text": "Reset",
+          "rectPt": {
+            "x": 607.65625,
+            "y": 158,
+            "width": 35.34375,
+            "height": 18
+          },
+          "fontPt": 13,
+          "fontWeight": "semibold",
+          "colorRGB": [
+            255,
+            255,
+            255
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    },
+    {
+      "id": "b6",
+      "text": "Inline warning icons  stay strictly anchored in place while translated prose wraps cleanly around them.",
+      "mode": "flow",
+      "styleGroupID": "sg_desc",
+      "fontPt": 13,
+      "fontWeight": "regular",
+      "colorRGB": [
+        71,
+        85,
+        105
+      ],
+      "family": "serif",
+      "translation": "红色警告标记在排版过程中必须保持原位不动，周围译文自动绕开。",
+      "rectPt": {
+        "x": 63,
+        "y": 207,
+        "width": 594,
+        "height": 41.59375
+      },
+      "words": [
+        {
+          "text": "Inline",
+          "rectPt": {
+            "x": 63,
+            "y": 208,
+            "width": 31.21875,
+            "height": 18
+          },
+          "fontPt": 13,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "warning",
+          "rectPt": {
+            "x": 98.53125,
+            "y": 208,
+            "width": 47.390625,
+            "height": 18
+          },
+          "fontPt": 13,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "icons",
+          "rectPt": {
+            "x": 150.234375,
+            "y": 208,
+            "width": 31.90625,
+            "height": 18
+          },
+          "fontPt": 13,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "stay",
+          "rectPt": {
+            "x": 209.796875,
+            "y": 208,
+            "width": 24.90625,
+            "height": 18
+          },
+          "fontPt": 13,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "strictly",
+          "rectPt": {
+            "x": 239.015625,
+            "y": 208,
+            "width": 40.5,
+            "height": 18
+          },
+          "fontPt": 13,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "anchored",
+          "rectPt": {
+            "x": 283.828125,
+            "y": 208,
+            "width": 56.078125,
+            "height": 18
+          },
+          "fontPt": 13,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "in",
+          "rectPt": {
+            "x": 344.21875,
+            "y": 208,
+            "width": 10.609375,
+            "height": 18
+          },
+          "fontPt": 13,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "place",
+          "rectPt": {
+            "x": 359.140625,
+            "y": 208,
+            "width": 32.28125,
+            "height": 18
+          },
+          "fontPt": 13,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "while",
+          "rectPt": {
+            "x": 395.734375,
+            "y": 208,
+            "width": 30.65625,
+            "height": 18
+          },
+          "fontPt": 13,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "translated",
+          "rectPt": {
+            "x": 430.71875,
+            "y": 208,
+            "width": 60.234375,
+            "height": 18
+          },
+          "fontPt": 13,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "prose",
+          "rectPt": {
+            "x": 495.265625,
+            "y": 208,
+            "width": 33.78125,
+            "height": 18
+          },
+          "fontPt": 13,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "wraps",
+          "rectPt": {
+            "x": 533.359375,
+            "y": 208,
+            "width": 36.03125,
+            "height": 18
+          },
+          "fontPt": 13,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "cleanly",
+          "rectPt": {
+            "x": 573.703125,
+            "y": 208,
+            "width": 41.421875,
+            "height": 18
+          },
+          "fontPt": 13,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "around",
+          "rectPt": {
+            "x": 63,
+            "y": 228.796875,
+            "width": 41.796875,
+            "height": 18
+          },
+          "fontPt": 13,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "them.",
+          "rectPt": {
+            "x": 109.109375,
+            "y": 228.796875,
+            "width": 33.625,
+            "height": 18
+          },
+          "fontPt": 13,
+          "fontWeight": "regular",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    }
+  ],
+  "obstacles": [
+    {
+      "rectPt": {
+        "x": 63,
+        "y": 106,
+        "width": 20,
+        "height": 20
+      }
+    },
+    {
+      "rectPt": {
+        "x": 63,
+        "y": 157,
+        "width": 20,
+        "height": 20
+      }
+    },
+    {
+      "rectPt": {
+        "x": 189.46875,
+        "y": 212.140625,
+        "width": 13,
+        "height": 13
+      }
+    }
+  ]
+}

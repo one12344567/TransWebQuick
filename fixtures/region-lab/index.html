@@ -1,0 +1,83 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PressTrans · 阅读与排版回归</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f4f6;color:#162c38;font:14px/1.55 system-ui,sans-serif}
+main{max-width:1320px;margin:auto;padding:24px 24px 56px}header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:22px}b{font-size:17px}a{color:#09655e;text-underline-offset:4px}p{margin:6px 0;color:#526571}
+h1{font-size:24px;margin:0}button,select{background:#fff;color:#19323b;font:inherit;border:1px solid #c9d3d9;border-radius:7px;padding:7px 12px;cursor:pointer}
+button:hover,select:hover{border-color:#08766e}button[aria-pressed=true],#play.on{background:#075f58;color:white;border-color:#075f58}
+section{display:grid;grid-template-columns:180px minmax(0,1fr);gap:22px}nav{display:block}nav button{width:100%;text-align:left;margin-bottom:5px;background:transparent;border-color:transparent}
+nav button span{margin-right:10px;font:12px monospace;opacity:.7}
+.row{margin:12px 0;gap:6px}#stats{font-variant-numeric:tabular-nums;color:#304957}
+#sheet{position:relative;width:min(100%,1040px);background:white;box-shadow:0 1px 6px #20364320}
+#sheet img{display:block;width:100%}#sheet svg,#sheet #heat{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#sheet [hidden], [hidden]{display:none!important}#sheet svg *{pointer-events:all;cursor:help;stroke-width:1.3}
+#read{padding:30px;background:white;font:19px/1.6 Georgia,serif}#read p{color:#192d44;margin:1em 0}#read p:first-child{margin-top:0}
+details{margin-top:18px}summary{cursor:pointer;font-weight:600}td,th{border-bottom:1px solid #d7dfe3;padding:7px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse}th{white-space:nowrap}td:first-child{width:56px}#hint{font-size:13px}
+@media(max-width:850px){section{display:block}nav{display:flex;gap:2px;margin-bottom:16px}nav button{width:auto;font-size:12px;padding:4px}nav button span{display:none}main{padding:12px}}
+</style>
+<main><header><b>PressTrans　/　阅读与排版回归</b><div class="row"><a href="reading.html">豆包对照与浮窗提案</a>　<a href="selection.txt">可选文本</a>　<a href="assets/truth.json">真值</a>　<a href="baseline/summary.json">本机基线</a></div></header>
+<section><nav id="list" aria-label="场景"></nav><div>
+<h1 id="title"></h1><p id="task"></p>
+<div id="read" hidden></div>
+<div id="lab">
+<div class="row" id="modes">
+<button data-mode="src">原图</button><button data-mode="ocr">识别框</button><button data-mode="truth">真值框</button>
+<button data-mode="overlay">固定译文</button><button data-mode="diff">保护区变化</button><button data-mode="mask">保护区</button>
+<button id="play">循环 A → B → C</button></div>
+<div id="sheet"><img id="page" alt="测试样图"><img id="heat" alt="变化像素" hidden><svg id="boxes" viewBox="0 0 1040 640"></svg></div>
+<p id="stats"></p><p id="hint"></p>
+<details><summary>查看识别顺序与原文</summary><table><thead><tr><th>块</th><th>OCR 原文</th><th>行数</th><th>角度</th><th>公式复核标记</th></tr></thead><tbody id="rows"></tbody></table></details>
+<p>macOS · 4cff8a8　实跑本地 OCR 与 SwiftUI 离屏渲染，译文来自固定样本。未匹配块保留原文。保护区变化包含阴影。</p>
+</div></div></section></main>
+<script src="baseline/data.js"></script><script>
+const $=id=>document.getElementById(id)
+const select={id:'selection',title:'跨应用划词',task:'先只选 bank，再选整句。比较金融与河岸语境。连续改选、取消，再检查否定词、单位和指数。此页不监听选区、不发请求。'}
+const items=[select,...scenes]
+let index=Math.max(0,items.findIndex(s=>s.id===location.hash.slice(1))),mode='src',timer
+function stop(){clearInterval(timer);timer=null;$('play').className='';$('play').textContent='循环 A → B → C'}
+function show(i){
+  index=i
+  const s=items[i],id=s.id
+  history.replaceState(null,'','#'+id)
+  for(const [j,b] of [...$('list').children].entries())b.setAttribute('aria-pressed',i===j)
+  $('title').textContent=s.title;$('task').textContent=s.task
+  $('read').hidden=i!==0;$('lab').hidden=i===0
+  if(!i)return
+  const r=s.stats
+  $('play').hidden=!id.startsWith('feed')
+  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',mode===b.dataset.mode)
+  $('page').src=mode==='overlay'||mode==='diff'?'baseline/'+id+'-overlay.png':'assets/'+id+(mode==='mask'?'-mask':'')+'.png'
+  $('heat').hidden=mode!=='diff'
+  if(mode==='diff')$('heat').src='baseline/'+id+'-diff.png'
+  $('boxes').replaceChildren()
+  function shape(pts,color,label){
+    const p=document.createElementNS('http://www.w3.org/2000/svg','polygon')
+    p.setAttribute('points',pts.map(a=>a.join(',')).join(' '));p.setAttribute('stroke',color);p.setAttribute('fill',color+'18')
+    p.onmouseenter=()=>$('hint').textContent=label
+    $('boxes').append(p)
+  }
+  if(mode==='truth')for(const l of s.labels)shape(l.quad,l.src===l.dst?'#e08018':'#008c80',l.id+' · '+l.angle+'° · '+l.src+' → '+l.dst)
+  if(mode==='ocr')for(const b of s.ocr){
+    const {x,y,w,h}=b.box
+    shape([[x,y],[x+w,y],[x+w,y+h],[x,y+h]].map(([u,v])=>[u*1.04,v*.64]),'#5165cd',b.id+' · '+b.angleDeg.toFixed(1)+'° · '+b.source)
+  }
+  $('stats').textContent=s.width*s.scale+' × '+s.height*s.scale+' px　·　'+s.scale+'×　·　标注 '+r.labels+'　·　识别块 '+r.blocks+'　·　独立匹配 '+r.exact+'　·　保护区变化 '+r.changedPx.toLocaleString()+' / '+r.protectedPx.toLocaleString()+' px'+(r.clean?'　·　触发整页重排':'')
+  $('hint').textContent=({src:'直接框选图片测试。左右方向键切换场景。',ocr:'移入蓝框查看 OCR 内容与角度。框为合并后的外接矩形。',truth:'绿色为翻译目标，橙色为原样保留。移入查看文字、角度和参考译文。',overlay:'按住空格查看原图。对比文字定位、行数、截断及背景。',diff:'红色为指定保护像素中发生明显变化的部分。',mask:'白色为明确保护的像素，黑色区域也需人工检查。'})[mode]
+  $('rows').replaceChildren()
+  for(const b of s.ocr){const tr=$('rows').insertRow();for(const v of [b.id,b.source,b.lines,b.angleDeg.toFixed(1)+'°',b.needsMathVLM?'是':'否'])tr.insertCell().textContent=v}
+}
+items.forEach((s,i)=>{const b=document.createElement('button');const n=document.createElement('span');n.textContent=String(i).padStart(2,'0');b.append(n,s.title);b.onclick=()=>{stop();show(i)};$('list').append(b)})
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;show(index)}
+$('play').onclick=()=>{if(timer)return stop();const start=items.findIndex(s=>s.id==='feed0');show(start);$('play').className='on';$('play').textContent='暂停';timer=setInterval(()=>show(start+(index-start+1)%3),2000)}
+document.onkeydown=e=>{
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){stop();show((index+(e.key==='ArrowRight'?1:-1)+items.length)%items.length)}
+  if(e.code==='Space'&&index&&mode==='overlay'){e.preventDefault();$('page').src='assets/'+items[index].id+'.png'}
+}
+document.onkeyup=e=>{if(e.code==='Space'&&mode==='overlay')show(index)}
+window.onblur=()=>{if(mode==='overlay')show(index)}
+for(const line of sampleLines){const p=document.createElement('p');p.textContent=line;$('read').append(p)}
+show(index)
+</script></html>

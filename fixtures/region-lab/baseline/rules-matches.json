@@ -1,0 +1,87 @@
+[
+  {
+    "id": "rules-1",
+    "match": "b1",
+    "centerPx": 1.81,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "rules-2",
+    "match": "b2",
+    "centerPx": 3.12,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "rules-3",
+    "match": "b3",
+    "centerPx": 2.98,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "rules-4",
+    "match": "b4",
+    "centerPx": 2.16,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "rules-5",
+    "match": "b5",
+    "centerPx": 2.77,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "rules-6",
+    "match": "b6",
+    "centerPx": 2.54,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "rules-7",
+    "match": "b7",
+    "centerPx": 1.58,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "rules-8",
+    "match": "b8",
+    "centerPx": 2.36,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "rules-9",
+    "match": "b9",
+    "centerPx": 1.81,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "rules-10",
+    "match": "b10",
+    "centerPx": 1.31,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "rules-11",
+    "match": null
+  },
+  {
+    "id": "rules-12",
+    "match": null
+  },
+  {
+    "id": "rules-13",
+    "match": "b12",
+    "centerPx": 1.76,
+    "angle": 0,
+    "deltaDeg": 0
+  }
+]

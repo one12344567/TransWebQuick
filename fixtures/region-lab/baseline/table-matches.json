@@ -1,0 +1,722 @@
+[
+  {
+    "id": "table-1",
+    "match": "b1",
+    "centerPx": 0.74,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-2",
+    "match": "b2",
+    "centerPx": 2.56,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-3",
+    "match": "b3",
+    "centerPx": 2.75,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-4",
+    "match": "b4",
+    "centerPx": 1.62,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-5",
+    "match": "b5",
+    "centerPx": 0.9,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-6",
+    "match": "b6",
+    "centerPx": 3.2,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-7",
+    "match": "b7",
+    "centerPx": 2.36,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-8",
+    "match": "b8",
+    "centerPx": 3.7,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-9",
+    "match": "b9",
+    "centerPx": 1.73,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-10",
+    "match": "b10",
+    "centerPx": 1.86,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-11",
+    "match": "b11",
+    "centerPx": 2.21,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-12",
+    "match": "b12",
+    "centerPx": 1.53,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-13",
+    "match": "b13",
+    "centerPx": 2.96,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-14",
+    "match": "b14",
+    "centerPx": 1.57,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-15",
+    "match": "b15",
+    "centerPx": 1.22,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-16",
+    "match": "b16",
+    "centerPx": 2.49,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-17",
+    "match": null
+  },
+  {
+    "id": "table-18",
+    "match": "b18",
+    "centerPx": 3.48,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-19",
+    "match": "b19",
+    "centerPx": 2,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-20",
+    "match": "b20",
+    "centerPx": 0.93,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-21",
+    "match": "b21",
+    "centerPx": 1.49,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-22",
+    "match": "b22",
+    "centerPx": 1.99,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-23",
+    "match": "b23",
+    "centerPx": 2.89,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-24",
+    "match": "b24",
+    "centerPx": 2.94,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-25",
+    "match": null
+  },
+  {
+    "id": "table-26",
+    "match": "b26",
+    "centerPx": 3.48,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-27",
+    "match": "b27",
+    "centerPx": 3.66,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-28",
+    "match": "b28",
+    "centerPx": 1.16,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-29",
+    "match": "b29",
+    "centerPx": 3.05,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-30",
+    "match": "b30",
+    "centerPx": 1.92,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-31",
+    "match": "b31",
+    "centerPx": 4.18,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-32",
+    "match": "b32",
+    "centerPx": 2.03,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-33",
+    "match": null
+  },
+  {
+    "id": "table-34",
+    "match": "b34",
+    "centerPx": 1.96,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-35",
+    "match": "b35",
+    "centerPx": 3.41,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-36",
+    "match": "b36",
+    "centerPx": 1.72,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-37",
+    "match": "b37",
+    "centerPx": 0.82,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-38",
+    "match": "b38",
+    "centerPx": 1.34,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-39",
+    "match": "b39",
+    "centerPx": 1.05,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-40",
+    "match": "b40",
+    "centerPx": 2.82,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-41",
+    "match": null
+  },
+  {
+    "id": "table-42",
+    "match": "b42",
+    "centerPx": 2.34,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-43",
+    "match": "b43",
+    "centerPx": 3.12,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-44",
+    "match": "b44",
+    "centerPx": 2.22,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-45",
+    "match": "b45",
+    "centerPx": 2.96,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-46",
+    "match": "b46",
+    "centerPx": 1.79,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-47",
+    "match": "b51",
+    "centerPx": 1.84,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-48",
+    "match": "b47",
+    "centerPx": 1.93,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-49",
+    "match": null
+  },
+  {
+    "id": "table-50",
+    "match": "b49",
+    "centerPx": 0.33,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-51",
+    "match": "b50",
+    "centerPx": 2.3,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-52",
+    "match": "b52",
+    "centerPx": 1.69,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-53",
+    "match": "b53",
+    "centerPx": 0.97,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-54",
+    "match": "b54",
+    "centerPx": 3.1,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-55",
+    "match": "b55",
+    "centerPx": 2.17,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-56",
+    "match": "b56",
+    "centerPx": 2.68,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-57",
+    "match": null
+  },
+  {
+    "id": "table-58",
+    "match": "b58",
+    "centerPx": 2.8,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-59",
+    "match": "b59",
+    "centerPx": 2.8,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-60",
+    "match": "b60",
+    "centerPx": 1.2,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-61",
+    "match": "b61",
+    "centerPx": 3,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-62",
+    "match": "b62",
+    "centerPx": 1.23,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-63",
+    "match": "b63",
+    "centerPx": 1.65,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-64",
+    "match": "b64",
+    "centerPx": 1.41,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-65",
+    "match": null
+  },
+  {
+    "id": "table-66",
+    "match": "b66",
+    "centerPx": 1.69,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-67",
+    "match": "b67",
+    "centerPx": 1.33,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-68",
+    "match": "b68",
+    "centerPx": 0.63,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-69",
+    "match": "b69",
+    "centerPx": 1.6,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-70",
+    "match": "b70",
+    "centerPx": 1.56,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-71",
+    "match": "b71",
+    "centerPx": 1.67,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-72",
+    "match": "b72",
+    "centerPx": 2.76,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-73",
+    "match": null
+  },
+  {
+    "id": "table-74",
+    "match": "b74",
+    "centerPx": 1.67,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-75",
+    "match": "b75",
+    "centerPx": 1.85,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-76",
+    "match": "b76",
+    "centerPx": 3.4,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-77",
+    "match": "b77",
+    "centerPx": 2.98,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-78",
+    "match": "b78",
+    "centerPx": 2.58,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-79",
+    "match": "b79",
+    "centerPx": 1.06,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-80",
+    "match": "b80",
+    "centerPx": 1.56,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-81",
+    "match": null
+  },
+  {
+    "id": "table-82",
+    "match": "b82",
+    "centerPx": 1.11,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-83",
+    "match": "b83",
+    "centerPx": 0.84,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-84",
+    "match": "b84",
+    "centerPx": 3.05,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-85",
+    "match": "b85",
+    "centerPx": 0.82,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-86",
+    "match": "b86",
+    "centerPx": 2.85,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-87",
+    "match": "b87",
+    "centerPx": 0.91,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-88",
+    "match": "b88",
+    "centerPx": 2.43,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-89",
+    "match": null
+  },
+  {
+    "id": "table-90",
+    "match": "b90",
+    "centerPx": 1.68,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-91",
+    "match": "b91",
+    "centerPx": 1.55,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-92",
+    "match": "b92",
+    "centerPx": 2.13,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-93",
+    "match": "b93",
+    "centerPx": 1.79,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-94",
+    "match": "b94",
+    "centerPx": 0.45,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-95",
+    "match": "b95",
+    "centerPx": 1.05,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-96",
+    "match": "b96",
+    "centerPx": 1.12,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-97",
+    "match": null
+  },
+  {
+    "id": "table-98",
+    "match": "b98",
+    "centerPx": 1.19,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-99",
+    "match": "b99",
+    "centerPx": 0.94,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-100",
+    "match": "b100",
+    "centerPx": 2.45,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-101",
+    "match": "b101",
+    "centerPx": 0.82,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-102",
+    "match": "b102",
+    "centerPx": 0.55,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-103",
+    "match": "b103",
+    "centerPx": 1.09,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-104",
+    "match": "b104",
+    "centerPx": 2.35,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-105",
+    "match": null
+  },
+  {
+    "id": "table-106",
+    "match": "b106",
+    "centerPx": 1.66,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-107",
+    "match": "b107",
+    "centerPx": 1.65,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "table-108",
+    "match": "b108",
+    "centerPx": 4.55,
+    "angle": 0,
+    "deltaDeg": 0
+  }
+]

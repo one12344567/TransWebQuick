@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>PressTrans · 自由选文实验</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#173935;background:#f2f5f1;font:15px/1.65 system-ui,sans-serif}
+main,header{max-width:1030px;margin:auto;padding:0 24px}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-top:28px}
+header strong{letter-spacing:.03em}a{color:#14655a;text-underline-offset:4px}
+h1{margin:32px 0 5px;font-size:clamp(24px,3.7vw,36px);letter-spacing:-.04em}
+p{margin:0;color:#556b65}button,select{cursor:pointer;color:inherit;background:white;font:inherit;border-radius:9px;padding:6px 12px;border:1px solid #cfdbd5}
+button:hover{border-color:#167567}button:focus-visible{outline:3px solid #63b399}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin:24px 0 16px}
+[aria-pressed=true],#trigger{background:#0f6157;color:white;border-color:#0f6157}
+section{display:grid;grid-template-columns:minmax(0,1fr) 275px;border:1px solid #d4dfd7;border-radius:18px;background:white;overflow:hidden}
+article,aside{padding:30px;min-width:0}
+aside{background:#e7efea;font-size:14px;overflow-wrap:anywhere}
+h2{font-size:16px;margin:0 0 10px}aside p{margin:6px 0 22px;white-space:pre-line}
+#page{font:25px/1.55 Georgia,serif;white-space:pre-wrap;min-height:202px;padding:32px 0;overflow-wrap:anywhere;cursor:text}
+mark{background:transparent;color:inherit;border-bottom:2px solid #d79530}
+::selection{background:#bfe1da}
+#popup{position:fixed;max-width:min(360px,94vw);z-index:5;background:white;border:1px solid #d3dfdd;border-radius:12px;box-shadow:0 6px 28px #18383129;white-space:pre-wrap;font-size:17px;line-height:1.5;overflow:auto;max-height:40vh}
+#answer:not(:empty){display:block;padding:10px 16px;overflow-wrap:anywhere}
+footer,.bar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+footer{margin:18px 0 36px;font-size:14px}small{color:#546c67;font-size:13px}
+#compare{font-weight:600;color:#1a5249}
+@media(max-width:720px){section{grid-template-columns:1fr}article,aside{padding:20px}#page{min-height:145px;font-size:21px}header{flex-wrap:wrap}}
+</style>
+<header><strong>PressTrans　/　阅读实验</strong><a href="../region-lab/index.html">第二层　截图排版测试 ↗</a></header>
+<main>
+<h1>选多少，就译多少</h1>
+<p>拖选下划线内容，点「译」或按 ⌥⇧T。也可以一键选中样本。Esc 收起浮窗。</p>
+<nav id="tabs"></nav>
+<section>
+<article>
+<div class="bar"><small id="type"></small><select id="version" aria-label="提示词版本"><option value="1">第二轮 · 收紧范围</option><option value="0">第一轮 · 初始提示</option></select></div>
+<div id="page" lang="en"><span id="left"></span><mark id="selection"></mark><span id="right"></span></div>
+<div class="bar"><button id="pick">选中样本</button><small id="status" aria-live="polite">等待选文</small></div>
+</article>
+<aside><h2>模型收到了什么</h2><small>选区</small><p id="chosen"></p><small>本机视觉标签</small><p id="labels"></p><small id="other"></small><p id="compare"></p><small id="meter"></small></aside>
+</section>
+<footer><p>离线回放 · DeepSeek 实测更新帧，仅匹配已录选区。其他选区只显示选文，不联网。</p>
+<a href="../region-lab/reading.html">豆包对照</a></footer>
+<p>网页内快捷键可能由桌面程序优先接收，纯离线体验请点击「译」。图片场景仅展示 OCR 目标与标签，照片可用本地脚本重建。</p>
+</main>
+<div id="popup" hidden><button id="trigger">译</button><span id="answer" aria-live="polite"></span></div>
+<script src="replay.js"></script>
+<script>
+const $=id=>document.getElementById(id)
+const items=[['phrase','多词术语'],['paragraph','跨段句子'],['bank-credit','贷款'],['bank-river','河边'],['operator','算子图'],['layout','样例页'],['coffee.png','餐桌'],['motorcycle_left.png','摩托车'],['rocket.jpg','火箭'],['camera.png','三脚架'],['chelsea.png','猫'],['conflict','错误标签']]
+let key,record,active='',epoch=0,rect
+function dismiss(){epoch++;$('popup').hidden=true;$('answer').textContent='';active='';$('status').textContent='等待选文';$('chosen').textContent='—'}
+function position(){
+ const el=$('popup'),w=el.offsetWidth,h=el.offsetHeight
+ el.style.left=Math.max(6,Math.min(innerWidth-w-6,rect.left))+'px'
+ el.style.top=Math.max(6,rect.bottom+h+12<=innerHeight?rect.bottom+7:rect.top-h-7)+'px'
+}
+function show(id){
+ dismiss();getSelection().removeAllRanges()
+ key=id;const run=runs[$('version').value];record=run[id]
+ const input=record.input,word=input.selectedText
+ for(const b of $('tabs').children)b.setAttribute('aria-pressed',String(b.dataset.id===key))
+ $('selection').textContent=word
+ $('left').textContent=input.before.replace(/(… ){2,}/g,'… ')
+ $('right').textContent=input.after.replace(/(… ){2,}/g,'…')
+ $('labels').textContent=input.sceneLabels.join(' · ')||'无，仅使用文字'
+ $('type').textContent=key.includes('.')?'照片上的字 · 本机识别':key==='conflict'?'文字与视觉冲突 · 人工注入标签':'可选文字 · 原文节选'
+ const blind=run['blind-'+word]
+ $('other').textContent=blind?'移除全部背景后':'另一轮的译文'
+ $('compare').textContent=(blind||runs[1-$('version').value][id]).answer
+ $('meter').textContent='首帧 '+record.frames[0][0]+' ms　完成 '+record.totalMS+' ms'
+}
+function selected(){
+ const sel=getSelection()
+ if(!sel.rangeCount||sel.isCollapsed||!$('page').contains(sel.getRangeAt(0).commonAncestorContainer)){dismiss();return}
+ const text=sel.toString().trim()
+ if(!text){dismiss();return}
+ if(text===active)return
+ dismiss();active=text;rect=sel.getRangeAt(0).getBoundingClientRect()
+ $('chosen').textContent=text;$('status').textContent='已选中 · 等待触发'
+ $('trigger').hidden=false;$('popup').hidden=false;position()
+}
+function translate(){
+ selected();if(!active)return
+ const ticket=++epoch;$('trigger').hidden=true;$('answer').textContent='…';position()
+ if(active!==record.input.selectedText){$('answer').textContent='此选区没有录制译文';$('status').textContent='仅预览选文';position();return}
+ $('status').textContent='回放中'
+ record.frames.forEach(([ms,answer],i)=>setTimeout(()=>{
+   if(epoch!==ticket)return
+   $('answer').textContent=answer;position()
+   if(i===record.frames.length-1)$('status').textContent='已显示最后一帧'
+ },ms))
+}
+for(const [id,name] of items){const b=document.createElement('button');b.textContent=name;b.dataset.id=id;b.onclick=()=>show(id);$('tabs').append(b)}
+$('version').onchange=()=>show(key)
+$('pick').onclick=()=>{let r=document.createRange();r.selectNodeContents($('selection'));getSelection().removeAllRanges();getSelection().addRange(r);selected()}
+$('page').onpointerdown=dismiss
+$('page').onpointerup=()=>setTimeout(selected,0)
+$('popup').onmousedown=e=>e.preventDefault()
+$('trigger').onclick=translate
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){dismiss();getSelection().removeAllRanges()}
+ if(e.altKey&&e.shiftKey&&e.code==='KeyT'){e.preventDefault();translate()}
+})
+document.addEventListener('keyup',e=>{if(e.key.startsWith('Arrow')&&e.shiftKey)selected()})
+window.addEventListener('resize',dismiss);window.addEventListener('scroll',dismiss)
+show('phrase')
+</script></html>

@@ -1,0 +1,133 @@
+{
+  "bgUniformity" : 0.9233333333333333,
+  "blocks" : [
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 38,
+        "w" : 408,
+        "x" : 57,
+        "y" : 64
+      },
+      "clearance" : {
+        "h" : 119,
+        "w" : 1000,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : true,
+      "fgHex" : "#18263B",
+      "fontPt" : 21.680216802168022,
+      "hasLeftIcon" : false,
+      "id" : "b1",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 1,
+      "needsMathVLM" : false,
+      "role" : "heading",
+      "source" : "How to interpret a delayed observation",
+      "translation" : "How to interpret a delayed observation",
+      "weight" : "bold"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 168,
+        "w" : 732,
+        "x" : 54,
+        "y" : 174
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 1000,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : false,
+      "fgHex" : "#18263B",
+      "fontPt" : 19.873532068654022,
+      "hasLeftIcon" : false,
+      "id" : "b2",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 4,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "Record the start time before opening the observation window. Keep the original time zone. A timestamp attached to a result can refer to the end of a batch, even when the sampling interval is short. The distinction matters whenever several records arrive simultaneously. Keep the raw trace for review.",
+      "translation" : "Record the start time before opening the observation window. Keep the original time zone. A timestamp attached to a result can refer to the end of a batch, even when the sampling interval is short. The distinction matters whenever several records arrive simultaneously. Keep the raw trace for review.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 168,
+        "w" : 721,
+        "x" : 54,
+        "y" : 429
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 1000,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : false,
+      "fgHex" : "#18263B",
+      "fontPt" : 19.873532068654022,
+      "hasLeftIcon" : false,
+      "id" : "b3",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 4,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "Compare the two clocks before estimating the delay. Do not round to the nearest minute. A timestamp attached to a result can refer to the end of a batch, even when the sampling interval is short. The distinction matters whenever several records arrive simultaneously. Keep the raw trace for review.",
+      "translation" : "Compare the two clocks before estimating the delay. Do not round to the nearest minute. A timestamp attached to a result can refer to the end of a batch, even when the sampling interval is short. The distinction matters whenever several records arrive simultaneously. Keep the raw trace for review.",
+      "weight" : "regular"
+    },
+    {
+      "align" : "leading",
+      "angleDeg" : 0,
+      "bgHex" : "#FEFEFE",
+      "box" : {
+        "h" : 166,
+        "w" : 721,
+        "x" : 54,
+        "y" : 686
+      },
+      "clearance" : {
+        "h" : 1000,
+        "w" : 1000,
+        "x" : 0,
+        "y" : 0
+      },
+      "concise" : false,
+      "fgHex" : "#18263B",
+      "fontPt" : 19.873532068654022,
+      "hasLeftIcon" : false,
+      "id" : "b4",
+      "isCodeIdentifier" : false,
+      "isVertical" : false,
+      "lines" : 4,
+      "needsMathVLM" : false,
+      "role" : "body",
+      "source" : "Identify the last valid reading and retain its confidence interval in the final summary. A timestamp attached to a result can refer to the end of a batch, even when the sampling interval is short. The distinction matters whenever several records arrive simultaneously. Keep the raw trace for review.",
+      "translation" : "Identify the last valid reading and retain its confidence interval in the final summary. A timestamp attached to a result can refer to the end of a batch, even when the sampling interval is short. The distinction matters whenever several records arrive simultaneously. Keep the raw trace for review.",
+      "weight" : "regular"
+    }
+  ],
+  "canvas" : {
+    "height" : 640,
+    "width" : 1040
+  },
+  "canvasBgHex" : "#FEFEFE",
+  "mode" : "local_ocr_preview",
+  "theme" : "light",
+  "version" : 1
+}

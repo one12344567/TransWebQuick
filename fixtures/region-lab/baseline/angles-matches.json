@@ -1,0 +1,155 @@
+[
+  {
+    "id": "angles-1",
+    "match": "b1",
+    "centerPx": 1.69,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "angles-2",
+    "match": null
+  },
+  {
+    "id": "angles-3",
+    "match": "b9",
+    "centerPx": 1.61,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "angles-4",
+    "match": "b8",
+    "centerPx": 0.77,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "angles-5",
+    "match": null
+  },
+  {
+    "id": "angles-6",
+    "match": "b6",
+    "centerPx": 2.02,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "angles-7",
+    "match": "b4",
+    "centerPx": 3.22,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "angles-8",
+    "match": "b5",
+    "centerPx": 1.44,
+    "angle": -89.4482941448534,
+    "deltaDeg": 0.55
+  },
+  {
+    "id": "angles-9",
+    "match": "b7",
+    "centerPx": 1.63,
+    "angle": 90.00000241333345,
+    "deltaDeg": 0
+  },
+  {
+    "id": "angles-10",
+    "match": "b10",
+    "centerPx": 0.94,
+    "angle": -44.95839158847517,
+    "deltaDeg": 0.04
+  },
+  {
+    "id": "angles-11",
+    "match": "b12",
+    "centerPx": 1.52,
+    "angle": -21.00964402869719,
+    "deltaDeg": 8.99
+  },
+  {
+    "id": "angles-12",
+    "match": "b11",
+    "centerPx": 3.03,
+    "angle": -23.468152037156973,
+    "deltaDeg": 0.53
+  },
+  {
+    "id": "angles-13",
+    "match": "b13",
+    "centerPx": 1.8,
+    "angle": -11.293939555953386,
+    "deltaDeg": 0.71
+  },
+  {
+    "id": "angles-14",
+    "match": "b14",
+    "centerPx": 2.26,
+    "angle": 0,
+    "deltaDeg": 8
+  },
+  {
+    "id": "angles-15",
+    "match": "b17",
+    "centerPx": 4.79,
+    "angle": 0,
+    "deltaDeg": 4
+  },
+  {
+    "id": "angles-16",
+    "match": null
+  },
+  {
+    "id": "angles-17",
+    "match": null
+  },
+  {
+    "id": "angles-18",
+    "match": "b19",
+    "centerPx": 0.17,
+    "angle": 12.511196354865037,
+    "deltaDeg": 0.51
+  },
+  {
+    "id": "angles-19",
+    "match": "b15",
+    "centerPx": 5.11,
+    "angle": 28.57548867777354,
+    "deltaDeg": 4.58
+  },
+  {
+    "id": "angles-20",
+    "match": "b16",
+    "centerPx": 3.01,
+    "angle": 26.53177766228185,
+    "deltaDeg": 3.47
+  },
+  {
+    "id": "angles-21",
+    "match": "b20",
+    "centerPx": 3.22,
+    "angle": 44.95839252638738,
+    "deltaDeg": 0.04
+  },
+  {
+    "id": "angles-22",
+    "match": "b2",
+    "centerPx": 1.25,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "angles-23",
+    "match": null
+  },
+  {
+    "id": "angles-24",
+    "match": "b21",
+    "centerPx": 2.25,
+    "angle": 0,
+    "deltaDeg": 0
+  }
+]

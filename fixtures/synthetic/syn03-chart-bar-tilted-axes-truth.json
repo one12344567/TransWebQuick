@@ -1,0 +1,548 @@
+{
+  "caseID": "syn03-chart-bar-tilted-axes",
+  "widthPt": 780,
+  "heightPt": 460,
+  "scale": 2,
+  "blocks": [
+    {
+      "id": "b1",
+      "text": "Latency Comparison Across Stages",
+      "mode": "anchor",
+      "styleGroupID": "sg_title",
+      "fontPt": 18,
+      "fontWeight": "bold",
+      "colorRGB": [
+        30,
+        41,
+        59
+      ],
+      "family": "serif",
+      "translation": "各阶段响应延迟对比",
+      "rectPt": {
+        "x": 32,
+        "y": 24,
+        "width": 716,
+        "height": 25
+      },
+      "words": [
+        {
+          "text": "Latency",
+          "rectPt": {
+            "x": 236.5625,
+            "y": 24,
+            "width": 67.703125,
+            "height": 25
+          },
+          "fontPt": 18,
+          "fontWeight": "bold",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Comparison",
+          "rectPt": {
+            "x": 310.25,
+            "y": 24,
+            "width": 103.421875,
+            "height": 25
+          },
+          "fontPt": 18,
+          "fontWeight": "bold",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Across",
+          "rectPt": {
+            "x": 419.65625,
+            "y": 24,
+            "width": 58.765625,
+            "height": 25
+          },
+          "fontPt": 18,
+          "fontWeight": "bold",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Stages",
+          "rectPt": {
+            "x": 484.390625,
+            "y": 24,
+            "width": 59.046875,
+            "height": 25
+          },
+          "fontPt": 18,
+          "fontWeight": "bold",
+          "colorRGB": [
+            30,
+            41,
+            59
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    },
+    {
+      "id": "y1",
+      "text": "High Load",
+      "mode": "anchor",
+      "styleGroupID": "sg_yaxis",
+      "fontPt": 12,
+      "fontWeight": "medium",
+      "colorRGB": [
+        71,
+        85,
+        105
+      ],
+      "family": "serif",
+      "translation": "高负载",
+      "rectPt": {
+        "x": 60,
+        "y": 87,
+        "width": 70,
+        "height": 17
+      },
+      "words": [
+        {
+          "text": "High",
+          "rectPt": {
+            "x": 71.640625,
+            "y": 87,
+            "width": 26.09375,
+            "height": 17
+          },
+          "fontPt": 12,
+          "fontWeight": "medium",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Load",
+          "rectPt": {
+            "x": 101.71875,
+            "y": 87,
+            "width": 28.28125,
+            "height": 17
+          },
+          "fontPt": 12,
+          "fontWeight": "medium",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    },
+    {
+      "id": "y2",
+      "text": "Med Load",
+      "mode": "anchor",
+      "styleGroupID": "sg_yaxis",
+      "fontPt": 12,
+      "fontWeight": "medium",
+      "colorRGB": [
+        71,
+        85,
+        105
+      ],
+      "family": "serif",
+      "translation": "中负载",
+      "rectPt": {
+        "x": 60,
+        "y": 197,
+        "width": 70,
+        "height": 17
+      },
+      "words": [
+        {
+          "text": "Med",
+          "rectPt": {
+            "x": 73.015625,
+            "y": 197,
+            "width": 24.734375,
+            "height": 17
+          },
+          "fontPt": 12,
+          "fontWeight": "medium",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Load",
+          "rectPt": {
+            "x": 101.71875,
+            "y": 197,
+            "width": 28.28125,
+            "height": 17
+          },
+          "fontPt": 12,
+          "fontWeight": "medium",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    },
+    {
+      "id": "y3",
+      "text": "Low Load",
+      "mode": "anchor",
+      "styleGroupID": "sg_yaxis",
+      "fontPt": 12,
+      "fontWeight": "medium",
+      "colorRGB": [
+        71,
+        85,
+        105
+      ],
+      "family": "serif",
+      "translation": "低负载",
+      "rectPt": {
+        "x": 60,
+        "y": 307,
+        "width": 70,
+        "height": 17
+      },
+      "words": [
+        {
+          "text": "Low",
+          "rectPt": {
+            "x": 74.21875,
+            "y": 307,
+            "width": 23.53125,
+            "height": 17
+          },
+          "fontPt": 12,
+          "fontWeight": "medium",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Load",
+          "rectPt": {
+            "x": 101.734375,
+            "y": 307,
+            "width": 28.265625,
+            "height": 17
+          },
+          "fontPt": 12,
+          "fontWeight": "medium",
+          "colorRGB": [
+            71,
+            85,
+            105
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    },
+    {
+      "id": "x1",
+      "text": "Observation",
+      "mode": "anchor",
+      "styleGroupID": "sg_xaxis",
+      "fontPt": 12,
+      "fontWeight": "medium",
+      "colorRGB": [
+        51,
+        65,
+        85
+      ],
+      "family": "serif",
+      "translation": "文本观测",
+      "rectPt": {
+        "x": 165.89013671875,
+        "y": 365.2915954589844,
+        "width": 67.02043151855469,
+        "height": 50.666595458984375
+      },
+      "words": [
+        {
+          "text": "Observation",
+          "rectPt": {
+            "x": 165.89013671875,
+            "y": 365.2915954589844,
+            "width": 67.02043151855469,
+            "height": 50.666595458984375
+          },
+          "fontPt": 12,
+          "fontWeight": "medium",
+          "colorRGB": [
+            51,
+            65,
+            85
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    },
+    {
+      "id": "x2",
+      "text": "Partitioning",
+      "mode": "anchor",
+      "styleGroupID": "sg_xaxis",
+      "fontPt": 12,
+      "fontWeight": "medium",
+      "colorRGB": [
+        51,
+        65,
+        85
+      ],
+      "family": "serif",
+      "translation": "区域划分",
+      "rectPt": {
+        "x": 285.4794006347656,
+        "y": 365.2915954589844,
+        "width": 64.72802734375,
+        "height": 49.234161376953125
+      },
+      "words": [
+        {
+          "text": "Partitioning",
+          "rectPt": {
+            "x": 285.4794006347656,
+            "y": 365.2915954589844,
+            "width": 64.72802734375,
+            "height": 49.234161376953125
+          },
+          "fontPt": 12,
+          "fontWeight": "medium",
+          "colorRGB": [
+            51,
+            65,
+            85
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    },
+    {
+      "id": "x3",
+      "text": "Clustering",
+      "mode": "anchor",
+      "styleGroupID": "sg_xaxis",
+      "fontPt": 12,
+      "fontWeight": "medium",
+      "colorRGB": [
+        51,
+        65,
+        85
+      ],
+      "family": "serif",
+      "translation": "样式聚类",
+      "rectPt": {
+        "x": 404.28515625,
+        "y": 365.2915954589844,
+        "width": 58.062896728515625,
+        "height": 45.0693359375
+      },
+      "words": [
+        {
+          "text": "Clustering",
+          "rectPt": {
+            "x": 404.28515625,
+            "y": 365.2915954589844,
+            "width": 58.062896728515625,
+            "height": 45.0693359375
+          },
+          "fontPt": 12,
+          "fontWeight": "medium",
+          "colorRGB": [
+            51,
+            65,
+            85
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    },
+    {
+      "id": "x4",
+      "text": "Rendering",
+      "mode": "anchor",
+      "styleGroupID": "sg_xaxis",
+      "fontPt": 12,
+      "fontWeight": "medium",
+      "colorRGB": [
+        51,
+        65,
+        85
+      ],
+      "family": "serif",
+      "translation": "矢量渲染",
+      "rectPt": {
+        "x": 524.2708740234375,
+        "y": 365.2915954589844,
+        "width": 57.98345947265625,
+        "height": 45.0196533203125
+      },
+      "words": [
+        {
+          "text": "Rendering",
+          "rectPt": {
+            "x": 524.2708740234375,
+            "y": 365.2915954589844,
+            "width": 57.98345947265625,
+            "height": 45.0196533203125
+          },
+          "fontPt": 12,
+          "fontWeight": "medium",
+          "colorRGB": [
+            51,
+            65,
+            85
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    },
+    {
+      "id": "l1",
+      "text": "Local Stage Latency",
+      "mode": "anchor",
+      "styleGroupID": "sg_legend",
+      "fontPt": 12,
+      "fontWeight": "semibold",
+      "colorRGB": [
+        15,
+        23,
+        42
+      ],
+      "family": "serif",
+      "translation": "本地阶段耗时",
+      "rectPt": {
+        "x": 592.875,
+        "y": 81,
+        "width": 117.125,
+        "height": 17
+      },
+      "words": [
+        {
+          "text": "Local",
+          "rectPt": {
+            "x": 592.875,
+            "y": 81,
+            "width": 30.953125,
+            "height": 17
+          },
+          "fontPt": 12,
+          "fontWeight": "semibold",
+          "colorRGB": [
+            15,
+            23,
+            42
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Stage",
+          "rectPt": {
+            "x": 627.8125,
+            "y": 81,
+            "width": 33.0625,
+            "height": 17
+          },
+          "fontPt": 12,
+          "fontWeight": "semibold",
+          "colorRGB": [
+            15,
+            23,
+            42
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        },
+        {
+          "text": "Latency",
+          "rectPt": {
+            "x": 664.859375,
+            "y": 81,
+            "width": 45.140625,
+            "height": 17
+          },
+          "fontPt": 12,
+          "fontWeight": "semibold",
+          "colorRGB": [
+            15,
+            23,
+            42
+          ],
+          "family": "serif",
+          "highlightRGB": null,
+          "isCode": false
+        }
+      ]
+    }
+  ],
+  "obstacles": [
+    {
+      "rectPt": {
+        "x": 140,
+        "y": 77,
+        "width": 540,
+        "height": 260
+      }
+    }
+  ]
+}

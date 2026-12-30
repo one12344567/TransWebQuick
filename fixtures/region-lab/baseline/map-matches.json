@@ -1,0 +1,86 @@
+[
+  {
+    "id": "map-1",
+    "match": "b5",
+    "centerPx": 3.02,
+    "angle": 0,
+    "deltaDeg": 8
+  },
+  {
+    "id": "map-2",
+    "match": "b4",
+    "centerPx": 2.9,
+    "angle": -22.219874929312603,
+    "deltaDeg": 1.78
+  },
+  {
+    "id": "map-3",
+    "match": "b8",
+    "centerPx": 1.84,
+    "angle": 34.95293278254046,
+    "deltaDeg": 0.05
+  },
+  {
+    "id": "map-4",
+    "match": "b11",
+    "centerPx": 4.93,
+    "angle": -11.293940045971608,
+    "deltaDeg": 0.71
+  },
+  {
+    "id": "map-5",
+    "match": "b10",
+    "centerPx": 3.89,
+    "angle": -44.95839191193011,
+    "deltaDeg": 0.04
+  },
+  {
+    "id": "map-6",
+    "match": "b2",
+    "centerPx": 1.75,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "map-7",
+    "match": "b3",
+    "centerPx": 2.34,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "map-8",
+    "match": "b9",
+    "centerPx": 4.36,
+    "angle": 11.927337392487512,
+    "deltaDeg": 0.07
+  },
+  {
+    "id": "map-9",
+    "match": "b6",
+    "centerPx": 2.29,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "map-10",
+    "match": "b7",
+    "centerPx": 2.41,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "map-11",
+    "match": "b1",
+    "centerPx": 2.11,
+    "angle": 0,
+    "deltaDeg": 0
+  },
+  {
+    "id": "map-12",
+    "match": "b12",
+    "centerPx": 7.41,
+    "angle": 0,
+    "deltaDeg": 0
+  }
+]

@@ -21,3 +21,9 @@ windows/assets/ECDICT-LICENSE.txt
 windows/assets/*.building
 windows/assets/models/
 windows/assets/ocr/
+output/
+tmp/
+promo-video/
+.playwright-cli/
+fixtures/**/*.png
+fixtures/**/*.pdf
