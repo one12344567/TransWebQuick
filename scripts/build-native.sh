@@ -5,7 +5,7 @@ if [[ ! -f native/Resources/dictionary.sqlite ]]; then
  python3 scripts/build-dictionary.py
 fi
 export CLANG_MODULE_CACHE_PATH="$PWD/native/.build/module-cache"
-if [[ ! -f native/Resources/SpotTrans.icns || scripts/make-native-icon.swift -nt native/Resources/SpotTrans.icns ]]; then
+if [[ ! -f native/Resources/SpotTrans.icns || "${SPOTTRANS_REBUILD_ICON:-0}" == 1 ]]; then
  swift scripts/make-native-icon.swift native/.build/SpotTrans.iconset
  iconutil -c icns native/.build/SpotTrans.iconset -o native/Resources/SpotTrans.icns
 fi
@@ -51,7 +51,7 @@ if [[ "${SPOTTRANS_RELEASE:-${PRESSTRANS_RELEASE:-0}}" == 1 ]]; then
   echo "Unsupported host architecture: $host_arch" >&2
   exit 1
  fi
- other_flags=(--package-path native --build-system native --disable-sandbox --scratch-path "native/.build/$other_arch" --arch "$other_arch" -c release)
+ other_flags=(--package-path native --build-system native --disable-sandbox --cache-path "$PWD/native/.build/cache" --scratch-path "native/.build/$other_arch" --arch "$other_arch" -c release)
  swift build "${other_flags[@]}" --product SpotTrans
  BIN="$APP/Contents/MacOS/SpotTrans"
  lipo -create "$bin_dir/SpotTrans" "$(swift build "${other_flags[@]}" --show-bin-path)/SpotTrans" -output "$BIN"

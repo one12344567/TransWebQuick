@@ -27,3 +27,4 @@ promo-video/
 .playwright-cli/
 fixtures/**/*.png
 fixtures/**/*.pdf
+*.dmg

@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/one12344567/TransWebQuick/releases/latest"><strong>⬇️ 下载 macOS 通用版 (.zip)</strong></a>
+  <a href="https://github.com/one12344567/TransWebQuick/releases/latest"><strong>⬇️ 下载 macOS 通用版 (.dmg)</strong></a>
   &nbsp;·&nbsp;
   <a href="#安装与权限">安装与权限</a>
   &nbsp;·&nbsp;
@@ -52,7 +52,7 @@
 
 ## 安装与权限
 
-1. 在 [Releases](https://github.com/one12344567/TransWebQuick/releases/latest) 下载 `SpotTrans-*-macOS-universal.zip`（支持 Apple Silicon 与 Intel，要求 **macOS 14.0+**，框选建议 **macOS 15.2+**），解压拖入 `/Applications`。
+1. 在 [Releases](https://github.com/one12344567/TransWebQuick/releases/latest) 下载 `SpotTrans-*-macOS-universal.dmg`（支持 Apple Silicon 与 Intel，要求 **macOS 14.0+**，框选建议 **macOS 15.2+**），打开镜像将 `SpotTrans.app` 拖入 `Applications`。
 2. 当前安装包暂未购买 Apple 公证，首次打开若被拦截，在 **系统设置 → 隐私与安全性** 点击 **仍要打开**（或执行 `xattr -cr /Applications/SpotTrans.app`）。
 3. 按界面提示开启 **屏幕录制**（框选识别）与 **辅助功能**（跨应用取词）权限即可使用。
 

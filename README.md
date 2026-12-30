@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/one12344567/TransWebQuick/releases/latest"><strong>⬇️ Download Universal macOS App (.zip)</strong></a>
+  <a href="https://github.com/one12344567/TransWebQuick/releases/latest"><strong>⬇️ Download Universal macOS App (.dmg)</strong></a>
   &nbsp;·&nbsp;
   <a href="#installation">Installation</a>
   &nbsp;·&nbsp;
@@ -52,7 +52,7 @@ Comparison cards, flowcharts, rotated labels, and tables stay cleanly aligned in
 
 ## Installation
 
-1. Download `SpotTrans-*-macOS-universal.zip` from [Releases](https://github.com/one12344567/TransWebQuick/releases/latest) (Apple Silicon & Intel, **macOS 14.0+**, **macOS 15.2+** recommended for region capture) and move `SpotTrans.app` into `/Applications`.
+1. Download `SpotTrans-*-macOS-universal.dmg` from [Releases](https://github.com/one12344567/TransWebQuick/releases/latest) (Apple Silicon & Intel, **macOS 14.0+**, **macOS 15.2+** recommended for region capture), open the disk image, and drag `SpotTrans.app` into `Applications`.
 2. Builds are ad-hoc signed without Apple notarization. If macOS blocks the first launch, click **Open Anyway** in **System Settings → Privacy & Security** (or run `xattr -cr /Applications/SpotTrans.app`).
 3. Grant **Screen Recording** (for region capture) and **Accessibility** (for cross-app selection lookup) when prompted.
 
