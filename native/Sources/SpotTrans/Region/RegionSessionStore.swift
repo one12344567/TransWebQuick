@@ -1545,7 +1545,6 @@ private struct AppV3TranslationBackend: V3TranslationBackend {
         effectiveTarget: String
     ) async throws -> [String: String] {
         guard sendingPolicy.canSendText, providerMode != .appleTranslation, providerMode != .appleFoundation else {
-            let provider = AppleTranslationProvider(fallbackBackend: AppleFoundationAdjudicator())
             let v2Units = units.map { u in
                 LayoutUnit(
                     id: u.id,
@@ -1556,14 +1555,37 @@ private struct AppV3TranslationBackend: V3TranslationBackend {
                     styleGroupID: u.styleGroupID
                 )
             }
-            return (try? await provider.streamTranslateGroups(
-                v2Units,
-                policy: policy,
-                effectiveTarget: effectiveTarget,
-                sceneLabels: [],
-                image: nil,
-                onGroupPartial: { _, _ in }
-            )) ?? [:]
+            var collected: [String: String] = [:]
+            if providerMode == .appleFoundation, AppleFoundationAdjudicator.isAvailable {
+                let adjudicator = AppleFoundationAdjudicator()
+                let fmResults = (try? await adjudicator.streamTranslateGroups(
+                    v2Units,
+                    policy: policy,
+                    effectiveTarget: effectiveTarget,
+                    sceneLabels: [],
+                    image: nil,
+                    onGroupPartial: { _, _ in }
+                )) ?? [:]
+                for (id, value) in fmResults {
+                    collected[id] = value
+                }
+            }
+            let remaining = v2Units.filter { collected[$0.id] == nil }
+            if !remaining.isEmpty {
+                let provider = AppleTranslationProvider(fallbackBackend: AppleFoundationAdjudicator())
+                let fallback = (try? await provider.streamTranslateGroups(
+                    remaining,
+                    policy: policy,
+                    effectiveTarget: effectiveTarget,
+                    sceneLabels: [],
+                    image: nil,
+                    onGroupPartial: { _, _ in }
+                )) ?? [:]
+                for (id, value) in fallback {
+                    collected[id] = value
+                }
+            }
+            return collected
         }
 
         return try await RegionTranslator.translateV3Units(

@@ -48,4 +48,38 @@ func checkKeyShortcuts() throws {
     precondition(c2.isEmpty)
 
     print("KeyShortcut checks passed: defaults, validation, Codable, conflict detection")
+
+    // OnDeviceCapabilityReport sanitization & fallback rules
+    let noneAvailable = OnDeviceCapabilityReport(
+        appleIntelligence: .notEnabled,
+        offlineTranslation: .supportedNeedsDownload
+    )
+    precondition(!noneAvailable.isAnyLocalEngineAvailable)
+    precondition(noneAvailable.sanitizedMode(for: .appleFoundation, hasOnlineKey: true) == .online)
+    precondition(noneAvailable.sanitizedMode(for: .appleFoundation, hasOnlineKey: false) == .auto)
+    precondition(noneAvailable.sanitizedMode(for: .appleTranslation, hasOnlineKey: false) == .auto)
+    precondition(noneAvailable.preferredLocalMode(current: .appleFoundation) == nil)
+    precondition(!noneAvailable.summaryReason(isEnglish: false).isEmpty)
+    precondition(!noneAvailable.summaryReason(isEnglish: true).isEmpty)
+
+    let onlyOffline = OnDeviceCapabilityReport(
+        appleIntelligence: .deviceNotEligible,
+        offlineTranslation: .installed
+    )
+    precondition(onlyOffline.isAnyLocalEngineAvailable)
+    precondition(!onlyOffline.isAppleFoundationAvailable)
+    precondition(onlyOffline.isAppleTranslationAvailable)
+    precondition(onlyOffline.sanitizedMode(for: .appleFoundation, hasOnlineKey: true) == .appleTranslation)
+    precondition(onlyOffline.sanitizedMode(for: .appleTranslation, hasOnlineKey: false) == .appleTranslation)
+
+    let bothAvailable = OnDeviceCapabilityReport(
+        appleIntelligence: .available,
+        offlineTranslation: .installed
+    )
+    precondition(bothAvailable.isAnyLocalEngineAvailable)
+    precondition(bothAvailable.sanitizedMode(for: .appleFoundation, hasOnlineKey: false) == .appleFoundation)
+    precondition(bothAvailable.sanitizedMode(for: .appleTranslation, hasOnlineKey: false) == .appleTranslation)
+
+    _ = OnDeviceTranslationCapability.evaluateAppleIntelligence()
+    print("OnDeviceCapability checks passed: sanitization, fallback, and live availability probe")
 }

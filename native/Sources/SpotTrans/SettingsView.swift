@@ -60,12 +60,31 @@ private final class SettingsState: ObservableObject {
     @Published var regionVisionModel = ServicePreferences.regionVisionModel
     @Published var engineMode = ServicePreferences.engineMode
     @Published var translationProviderMode = ServicePreferences.translationProviderMode
+    @Published var onDeviceCapability: OnDeviceCapabilityReport?
 
     func refreshConfigured() {
         let isLocalhost = ServiceEndpoint.completionURL(baseURL)?.host.map {
             ["localhost", "127.0.0.1", "::1", "[::1]"].contains($0)
         } ?? false
         configured = isLocalhost || (Credentials.load(for: baseURL) != nil)
+    }
+
+    @MainActor func refreshOnDeviceCapability() {
+        let resolvedTarget = target == "system" ? LanguageOptions.systemLanguage : target
+        Task {
+            let report = await OnDeviceTranslationCapability.evaluate(effectiveTarget: resolvedTarget)
+            await MainActor.run {
+                self.onDeviceCapability = report
+                let sanitized = report.sanitizedMode(
+                    for: self.translationProviderMode,
+                    hasOnlineKey: self.configured
+                )
+                if sanitized != self.translationProviderMode {
+                    self.translationProviderMode = sanitized
+                    ServicePreferences.translationProviderMode = sanitized
+                }
+            }
+        }
     }
 
     @MainActor func refreshFeedbackSummary() {
@@ -187,6 +206,7 @@ private struct SidebarMaterial: NSViewRepresentable {
             state.manual = manualMode
             if openFavorites { state.page = .favorites }
             state.refreshConfigured()
+            state.refreshOnDeviceCapability()
             state.refreshFeedbackSummary()
         }
         .sheet(isPresented: $state.manual) { manual }
@@ -335,6 +355,7 @@ private struct SidebarMaterial: NSViewRepresentable {
                                     state.alternate = fallback
                                     TranslationPreferences.alternate = fallback
                                 }
+                                state.refreshOnDeviceCapability()
                             }
                     }
                     rule
@@ -431,39 +452,84 @@ private struct SidebarMaterial: NSViewRepresentable {
                         selectProviderMode(.online)
                     }
 
+                    let capability = state.onDeviceCapability
+                    let localAvailable = capability?.isAnyLocalEngineAvailable
+                        ?? OnDeviceTranslationCapability.evaluateAppleIntelligence().isAvailable
+                    let isEnglish = AppLanguage.current == "en"
+                    let localReason: String? = localAvailable
+                        ? nil
+                        : (capability?.summaryReason(isEnglish: isEnglish)
+                            ?? (isEnglish
+                                ? OnDeviceTranslationCapability.evaluateAppleIntelligence().reasonEN
+                                : OnDeviceTranslationCapability.evaluateAppleIntelligence().reasonZH))
+
                     modeCard(
                         title: "本机离线翻译",
-                        badge: "免配置 · 零外发",
-                        badgeColor: .green,
+                        badge: localAvailable ? "免配置 · 零外发" : "系统不适配",
+                        badgeColor: localAvailable ? .green : .secondary,
                         icon: "cpu",
-                        subtitle: "完全在 Mac 本机运行，无需 API Key，不消耗任何额度",
-                        selected: isLocalModeSelected
+                        subtitle: localAvailable
+                            ? "完全在 Mac 本机运行，无需 API Key，不消耗任何额度"
+                            : (localReason ?? "当前系统环境不支持本机离线翻译"),
+                        selected: localAvailable && isLocalModeSelected,
+                        disabled: !localAvailable
                     ) {
+                        guard localAvailable else { return }
                         if !isLocalModeSelected {
-                            selectProviderMode(.appleFoundation)
+                            let preferred = capability?.preferredLocalMode(current: state.translationProviderMode)
+                                ?? .appleFoundation
+                            selectProviderMode(preferred)
                         }
                     }
                 }
 
-                if isLocalModeSelected {
+                if isLocalModeSelected,
+                   state.onDeviceCapability?.isAnyLocalEngineAvailable ?? OnDeviceTranslationCapability.evaluateAppleIntelligence().isAvailable {
+                    let capability = state.onDeviceCapability
+                    let aiReady = capability?.isAppleFoundationAvailable
+                        ?? OnDeviceTranslationCapability.evaluateAppleIntelligence().isAvailable
+                    let offlineReady = capability?.isAppleTranslationAvailable ?? false
+                    let isEnglish = AppLanguage.current == "en"
                     group {
                         row {
-                            HStack {
-                                Text(L("本机引擎选择"))
-                                Spacer()
-                                GlassMenuPicker(
-                                    title: L("本机引擎选择"),
-                                    value: state.translationProviderMode == .appleFoundation
-                                        ? L("Apple 智能语义翻译")
-                                        : L("Apple 极速离线翻译"),
-                                    selection: $state.translationProviderMode
-                                ) {
-                                    Text(L("Apple 智能语义翻译")).tag(TranslationProviderMode.appleFoundation)
-                                    Text(L("Apple 极速离线翻译")).tag(TranslationProviderMode.appleTranslation)
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Text(L("本机引擎选择"))
+                                    Spacer()
+                                    GlassMenuPicker(
+                                        title: L("本机引擎选择"),
+                                        value: state.translationProviderMode == .appleFoundation
+                                            ? L("Apple 智能语义翻译")
+                                            : L("Apple 极速离线翻译"),
+                                        selection: $state.translationProviderMode
+                                    ) {
+                                        Text(aiReady ? L("Apple 智能语义翻译") : "\(L("Apple 智能语义翻译")) (\(L("不可用")))")
+                                            .tag(TranslationProviderMode.appleFoundation)
+                                        Text(offlineReady ? L("Apple 极速离线翻译") : "\(L("Apple 极速离线翻译")) (\(L("未就绪")))")
+                                            .tag(TranslationProviderMode.appleTranslation)
+                                    }
+                                    .frame(width: 240)
+                                    .onChange(of: state.translationProviderMode) { _, value in
+                                        let sanitized = capability?.sanitizedMode(
+                                            for: value,
+                                            hasOnlineKey: state.configured
+                                        ) ?? value
+                                        if sanitized != value {
+                                            state.translationProviderMode = sanitized
+                                        }
+                                        ServicePreferences.translationProviderMode = sanitized
+                                    }
                                 }
-                                .frame(width: 220)
-                                .onChange(of: state.translationProviderMode) { _, value in
-                                    ServicePreferences.translationProviderMode = value
+                                if state.translationProviderMode == .appleFoundation, !aiReady,
+                                   let reason = isEnglish ? capability?.appleIntelligence.reasonEN : capability?.appleIntelligence.reasonZH {
+                                    Text(reason)
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(.secondary)
+                                } else if state.translationProviderMode == .appleTranslation, !offlineReady,
+                                          let reason = isEnglish ? capability?.offlineTranslation.reasonEN : capability?.offlineTranslation.reasonZH {
+                                    Text(reason)
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(.secondary)
                                 }
                             }
                         }
@@ -1154,6 +1220,7 @@ private struct SidebarMaterial: NSViewRepresentable {
         icon: String,
         subtitle: String,
         selected: Bool,
+        disabled: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -1168,7 +1235,7 @@ private struct SidebarMaterial: NSViewRepresentable {
                     HStack(spacing: 6) {
                         Text(L(title))
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(disabled ? .secondary : .primary)
                         Text(L(badge))
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(badgeColor)
@@ -1179,17 +1246,18 @@ private struct SidebarMaterial: NSViewRepresentable {
                     Text(L(subtitle))
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                        .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
                 Spacer(minLength: 8)
-                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                Image(systemName: disabled ? "slash.circle" : (selected ? "checkmark.circle.fill" : "circle"))
                     .font(.system(size: 16))
-                    .foregroundStyle(selected ? Color.accentColor : Color.secondary.opacity(0.45))
+                    .foregroundStyle(disabled ? Color.secondary.opacity(0.4) : (selected ? Color.accentColor : Color.secondary.opacity(0.45)))
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
+            .opacity(disabled ? 0.65 : 1.0)
             .background(
                 paper ? Color.clear : Color(nsColor: .controlBackgroundColor).opacity(selected ? 0.95 : 0.65),
                 in: RoundedRectangle(cornerRadius: 10)
@@ -1201,6 +1269,7 @@ private struct SidebarMaterial: NSViewRepresentable {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(disabled)
     }
 
     private func exportAnomalyFeedback() {

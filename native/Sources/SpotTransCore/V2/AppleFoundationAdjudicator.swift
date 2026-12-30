@@ -33,7 +33,7 @@ public struct AppleFoundationAdjudicator:
     }
 
     public static var supportsVision: Bool {
-        #if canImport(FoundationModels)
+        #if canImport(FoundationModels) && compiler(>=6.4)
         if #available(macOS 27.0, *) {
             return SystemLanguageModel.default.availability == .available
                 && SystemLanguageModel.default.capabilities.contains(.vision)
@@ -41,6 +41,17 @@ public struct AppleFoundationAdjudicator:
         #endif
         return false
     }
+
+    #if canImport(FoundationModels)
+    @available(macOS 26.0, *)
+    private static func greedyOptions(maxTokens: Int) -> GenerationOptions {
+        #if compiler(>=6.4)
+        return GenerationOptions(samplingMode: .greedy, temperature: 0.0, maximumResponseTokens: maxTokens)
+        #else
+        return GenerationOptions(sampling: .greedy, temperature: 0.0, maximumResponseTokens: maxTokens)
+        #endif
+    }
+    #endif
 
     // MARK: - V2AdjudicationBackend
 
@@ -102,7 +113,7 @@ public struct AppleFoundationAdjudicator:
 
             do {
                 let session = LanguageModelSession(instructions: instructions)
-                let options = GenerationOptions(samplingMode: .greedy, temperature: 0.0, maximumResponseTokens: 1200)
+                let options = Self.greedyOptions(maxTokens: 1200)
                 let response = try await session.respond(
                     to: prompt,
                     generating: FMGroupingResponse.self,
@@ -168,7 +179,7 @@ public struct AppleFoundationAdjudicator:
 
             do {
                 let session = LanguageModelSession(instructions: instructions)
-                let options = GenerationOptions(samplingMode: .greedy, temperature: 0.0, maximumResponseTokens: 240)
+                let options = Self.greedyOptions(maxTokens: 240)
                 let response = try await session.respond(
                     to: prompt,
                     generating: FMConciseRewriteResponse.self,
@@ -336,7 +347,7 @@ public struct AppleFoundationAdjudicator:
         effectiveTarget: String = "Chinese (Simplified)",
         sceneLabels: [String] = []
     ) async -> String? {
-        #if canImport(FoundationModels)
+        #if canImport(FoundationModels) && compiler(>=6.4)
         if #available(macOS 27.0, *) {
             guard SystemLanguageModel.default.availability == .available,
                   SystemLanguageModel.default.capabilities.contains(.vision) else {
@@ -358,7 +369,7 @@ public struct AppleFoundationAdjudicator:
 
             do {
                 let session = LanguageModelSession(instructions: instructions)
-                let options = GenerationOptions(samplingMode: .greedy, temperature: 0.0, maximumResponseTokens: 120)
+                let options = Self.greedyOptions(maxTokens: 120)
                 let response = try await session.respond(
                     generating: FMPhotoDisambiguationResponse.self,
                     options: options
@@ -470,7 +481,7 @@ public struct AppleFoundationAdjudicator:
 
             do {
                 let session = LanguageModelSession(instructions: instructions)
-                let options = GenerationOptions(samplingMode: .greedy, temperature: 0.0, maximumResponseTokens: 700)
+                let options = Self.greedyOptions(maxTokens: 700)
                 let response = try await session.respond(to: promptLines, options: options)
                 let parsed = Self.parseNumberedBatchOutput(response.content, count: chunk.count)
                 for (idx, unit) in chunk.enumerated() {
@@ -524,7 +535,7 @@ public struct AppleFoundationAdjudicator:
 
         do {
             let session = LanguageModelSession(instructions: instructions)
-            let options = GenerationOptions(samplingMode: .greedy, temperature: 0.0, maximumResponseTokens: 280)
+            let options = Self.greedyOptions(maxTokens: 280)
             let response = try await session.respond(to: unit.source, options: options)
             let out = Self.sanitizeTranslationCandidate(response.content, source: unit.source)
             guard !out.isEmpty,
